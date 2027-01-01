@@ -12,7 +12,7 @@ Review a client's website or app request before quoting. Every automatic confirm
 
 1. The sample opens with a bakery request. Click **Menu page**, then **Online ordering**, to compare evidence. Check the confirmed lines after reading them.
 2. Open **Promise Check** and select **Check promises**. The example draft hardens two wishes, adds a price and misses the contact form.
-3. Open **Questions**, copy the questions and paste `1 = 25 Oct, 2 = ₹15,000, 3B, 4A` in Client reply. Apply it. Inspect the changed lines and their history using the pencil. Refresh questions for the next round.
+3. Open **Questions**, copy the questions and paste `1 = 25 Oct, 2 = ₹15,000, 3B, 4A` in Client reply. Preview the matches and apply them. Inspect the changed lines and their history using the pencil. Choose **Next set** for new questions. Use the set selector for a late answer.
 4. Review **Brief**, edit it and download the checklist. Changes to findings regenerate the text. Save your edits before changing findings or refreshing.
 5. Try **New request** with “Add a menu page and make it work in Kannada.” Leave Gemini off to see the uncovered word. Select it and add a point.
 
@@ -26,4 +26,24 @@ Gemini is opt-in for each request. The browser masks common phone numbers and em
 
 This is an English-language prototype built with vanilla JavaScript, CSS and Node. Rule-based matches can miss unfamiliar terms, misunderstand negation, or pair different claims in the same category. Coverage skips common connecting words. Highlights indicate matched text, not completeness. Numbering applies to the current question set. Use the editor to settle conflicts or record free-form answers. A human must review the result before sending it. The test suite checks selected examples, not real-world accuracy.
 
-Built with assistance from OpenAI Codex. The bundled Manrope font and Lucide icons include their licenses in public/.
+Built with assistance from OpenAI Codex. The bundled Manrope and Fraunces fonts and Lucide icons include their licenses in public/.
+
+
+## What can go wrong
+
+| Situation | What to look for |
+| --- | --- |
+| “We need a website without a blog” | The website stays in scope. Only the blog is excluded. |
+| A draft changes ₹15,000 to ₹150 or two revisions to unlimited | Promise Check flags the changed value. It also distinguishes a question from a commitment. |
+| A deadline of Friday is followed by “No rush” | Preview the follow-up, apply it and inspect the conflict. Check both statements with the client. |
+| An old numbered reply comes in | Select the original question set. Edited or deleted targets cannot receive obsolete answers. The app cannot infer which set the client saw. |
+| A client replies “yes” to A or B | The choice stays open. Unmatched lines in a partially applied reply remain available in reply history. |
+| An answer was applied by mistake | Undo the most recent change. After a finding changes, the previous edited export is available under Earlier edits. |
+| The client asks for an unfamiliar feature | Inspect uncovered words, add the point and review it manually. Suggest a reply uses checked client details and questions from the current review. |
+| Gemini is unavailable | The screen explicitly marks the local analysis partial. Enabling Gemini shows a preview of the filtered text before submission. |
+
+## Browser verification
+
+For the optional end-to-end check, install Playwright Core with npm install --no-save playwright-core@1.55.0 and have Chrome installed. Run the local server in another terminal, then run node browser-check.cjs. The test sends only the built-in bakery example to the live endpoint. A contact-masking test uses an intercepted request. The walkthrough exercises reply changes, question sets, undo, a plain follow-up, offline fallback and layout widths from 320 to 1366 pixels.
+
+These scenarios are regression checks. They do not establish recall or precision on unseen messages. The rules can still misinterpret complex clauses, price ranges, similar features and names. This version uses rules for comparing drafts, optional Gemini for additional request findings and no automatic client delivery.

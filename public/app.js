@@ -32,8 +32,14 @@ const btn = (act, label, ic, cls = "", id = "") =>
   "</button>";
 const statuses = ["Confirmed", "Unclear", "Missing", "Excluded"],
   symbols = ["circle-check", "circle-help", "circle-dashed", "circle-minus"];
-const tabs = ["Workspace", "Questions", "Promise Check", "Brief"],
+const tabs = ["Review", "Questions", "Promise Check", "Brief"],
   tabIcons = ["scan-text", "messages-square", "shield-check", "file-text"];
+let rounds = [],
+  round = 0,
+  pending,
+  previousDraft = "",
+  nextId = 0,
+  savedState = null;
 let source = sample,
   points = analyse(sample),
   mode = "Sample request",
@@ -67,15 +73,23 @@ function modal(title, body, action, label) {
     btn("close", "Cancel") +
     btn(action, label, null, "primary") +
     "</div>";
+  popup.setAttribute("aria-label", title);
   popup.showModal();
 }
 function resetOutputs() {
+  if (custom) previousDraft = custom;
   custom = "";
   results = null;
   checkedPairs.clear();
 }
 function loadRequest(text, method, extras) {
   source = text;
+  rounds = [];
+  round = 0;
+  previousDraft = "";
+  custom = "";
+  nextId = 0;
+  savedState = null;
   mode = method;
   points = analyse(source, extras);
   ignored = [];
@@ -92,7 +106,7 @@ function loadRequest(text, method, extras) {
 function request(edit) {
   modal(
     edit ? "Edit request" : "New request",
-    '<p>Paste a website or app request in English. Analysing replaces this workspace.</p><textarea id="input" maxlength="4000" placeholder="We need a website for…">' +
+    '<p>What did your client say? Paste their exact words, including any “maybes”. This replaces the current review.</p><textarea id="input" aria-label="Client request" maxlength="4000" placeholder="We need a website for…">' +
       esc(edit ? source : "") +
       '</textarea><div class="row">' +
       btn("sample", "Use bakery example", "rotate-ccw", "bare") +
@@ -100,7 +114,7 @@ function request(edit) {
       (edit ? source.length : 0) +
       " / 4000</small></div>" +
       (location.protocol !== "file:"
-        ? '<label><input id="ai" type="checkbox"> Include Gemini suggestions</label><p class="note">Gemini receives filtered text and Google may review it. Remove names, passwords and private details. We mask common emails and phone numbers. Leave unchecked to stay on this device.</p>'
+        ? '<label><input id="ai" type="checkbox"> Include Gemini suggestions</label><div id="preview" hidden><small>Text sent to Gemini</small><pre id="masked"></pre></div><p class="note">Gemini receives filtered text and Google may review it. Remove names, passwords and private details. We mask common emails and phone numbers. Leave unchecked to stay on this device.</p>'
         : "<p>Offline mode · Partial analysis using local rules.</p>") +
       '<p id="error" role="alert"></p>',
     "run",
@@ -111,7 +125,7 @@ function request(edit) {
 function redact(text) {
   return text
     .replace(/[\w.+-]+@[\w.-]+\.\w+/g, "[email]")
-    .replace(/\+?\d(?:[ ()-]*\d){8,14}/g, "[phone]");
+    .replace(/\+?\d(?:[ ().-]*\d){8,14}/g, "[phone]");
 }
 async function run(button) {
   const text = $("input").value;
@@ -209,14 +223,17 @@ function panel(title, ic, content, action = "") {
 function message() {
   const { html, gaps } = coverage();
   return panel(
-    "Client request",
+    "What the client said",
     "message-square-text",
     '<div class="quote">' +
       html +
       '</div><div class="legend"><span><i></i>Confirmed</span><span><i></i>Unclear</span><span><i></i>Uncovered</span></div><div class="coverage">' +
       icon(gaps.length ? "circle-help" : "circle-check") +
       "<strong>Coverage Check</strong><small>" +
-      (gaps.length ? gaps.length + " words to review" : "No flagged gaps") +
+      (gaps.length
+        ? gaps.length +
+          (gaps.length === 1 ? " word to review" : " words to review")
+        : "No flagged words") +
       "</small></div>" +
       (gaps.length
         ? '<p class="note">Select an underlined word to add context or ignore it.</p>'
@@ -225,27 +242,150 @@ function message() {
   );
 }
 function replies() {
+  const hint = qs
+    .slice(0, 4)
+    .map((q, i) =>
+      q.options.length
+        ? i + 1 + "A"
+        : q.topic === "Deadline"
+          ? i + 1 + " = 25 Oct"
+          : q.topic === "Budget"
+            ? i + 1 + " = ₹15,000"
+            : "",
+    )
+    .filter(Boolean)
+    .join(", ");
   return panel(
     "Client reply",
     "messages-square",
-    "<p>Paste numbered answers to your " +
-      btn("questions", "questions", null, "link") +
-      '.</p><textarea id="reply" maxlength="4000" placeholder="e.g. 1 = 25 Oct, 2 = ₹15,000, 3B">' +
+    "<p>Paste answers to your " +
+      btn("questions", "numbered questions", null, "link") +
+      ". You’ll see what changes first.</p>" +
+      (rounds.length > 1
+        ? '<label>Answering<select id="round">' +
+          rounds
+            .map(
+              (_, i) =>
+                '<option value="' +
+                i +
+                '" ' +
+                (round === i ? "selected" : "") +
+                ">Question set " +
+                (i + 1) +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>"
+        : "") +
+      '<textarea id="reply" maxlength="4000" aria-label="Client reply" placeholder="' +
+      esc(hint || "Paste a reply here…") +
+      '">' +
       esc(replyText) +
-      '</textarea><div class="end">' +
-      btn("apply", "Apply reply", "check", "soft") +
+      "</textarea>" +
+      '<div class="end">' +
+      btn("apply", "Preview changes", "arrow-right", "soft") +
       "</div>" +
       sources
         .map(
           (s, i) =>
-            "<details><summary>Client reply " +
+            "<details><summary>Reply " +
             (i + 1) +
+            " · Set " +
+            s.set +
             "</summary><p>" +
-            esc(s) +
-            "</p></details>",
+            esc(s.raw) +
+            "</p>" +
+            (s.issues.length
+              ? "<p>Still open · " + esc(s.issues.join(" / ")) + "</p>"
+              : "") +
+            "</details>",
         )
         .join(""),
   );
+}
+function preview() {
+  if (!replyText.trim()) return toast("Paste the client’s reply first.");
+  const next = structuredClone(points),
+    issues = [];
+  const count = reply(next, qs, replyText, issues);
+  const rows = next.filter(
+    (p, i) => p.history.length > points[i].history.length,
+  );
+  pending = { next, issues, count };
+  modal(
+    "Review the reply",
+    "<p>Question set " +
+      (round + 1) +
+      " · Check the matches before updating your brief.</p>" +
+      rows
+        .map(
+          (p) =>
+            '<div class="question"><strong>' +
+            esc(p.name) +
+            "</strong> · " +
+            (p.conflict ? "Conflict — check both versions" : p.status) +
+            "<br>" +
+            esc(p.history.at(-1).line) +
+            "<br>“" +
+            esc(p.history.at(-1).raw) +
+            "” → " +
+            esc(p.history.at(-1).value) +
+            "</div>",
+        )
+        .join("") +
+      (issues.length
+        ? "<p><strong>Couldn’t match these confidently</strong><br>" +
+          esc(issues.join(" / ")) +
+          "</p>"
+        : "") +
+      (!count
+        ? "<p>Nothing will change. Check the question set or edit the point yourself.</p>"
+        : ""),
+    count ? "accept" : "close",
+    count ? "Apply changes" : "Got it",
+  );
+}
+function newRound() {
+  const next = ask(points);
+  if (!next.length) return toast("There are no open questions.");
+  const ix = rounds.findIndex(
+    (r) => JSON.stringify(r) === JSON.stringify(next),
+  );
+  if (ix === -1) rounds.push(next);
+  round = ix === -1 ? rounds.length - 1 : ix;
+  qs = rounds[round];
+  render();
+}
+function snapshot() {
+  savedState = structuredClone({
+    points,
+    ignored,
+    qs,
+    rounds,
+    round,
+    sources,
+    custom,
+    previousDraft,
+    replyText,
+  });
+}
+function undo() {
+  if (!savedState) return;
+  ({
+    points,
+    ignored,
+    qs,
+    rounds,
+    round,
+    sources,
+    custom,
+    previousDraft,
+    replyText,
+  } = savedState);
+  savedState = null;
+  results = null;
+  filter = "All";
+  render();
 }
 function finding(p) {
   return (
@@ -263,10 +403,26 @@ function finding(p) {
     "</span><span><strong>" +
     esc(p.name) +
     "</strong><small>" +
-    esc(p.value || (p.quote ? "“" + p.quote + "”" : "To be confirmed")) +
+    esc(
+      p.value ||
+        (p.quote
+          ? "“" + p.quote + "”"
+          : questions[p.name] || "To be confirmed"),
+    ) +
     "</small>" +
+    (p.name === "Contact form" && p.status === "Confirmed"
+      ? '<small class="promptHint">Ask which fields to include and who receives the messages.</small>'
+      : "") +
     (p.value && p.quote
       ? "<small>Originally “" + esc(p.quote) + "”</small>"
+      : "") +
+    (p.conflict
+      ? '<small class="warn">Check both versions · ' +
+        esc(
+          p.history.map((h) => h.raw).join(" / ") ||
+            points.find((q) => q !== p && q.name === p.name)?.quote,
+        ) +
+        "</small>"
       : "") +
     (p.mine || p.ai || p.conflict || p.history.length
       ? "<em>" +
@@ -317,7 +473,7 @@ function findings() {
   );
   const total = points.filter((p) => p.status === "Confirmed").length;
   return panel(
-    "Findings",
+    "Scope review",
     "list-checks",
     '<div class="filters">' +
       filters +
@@ -325,7 +481,11 @@ function findings() {
       points.filter((p) => p.checked).length +
       " of " +
       total +
-      " confirmed points checked</span><span>Checked</span></div>" +
+      ' confirmed points checked</span><progress aria-label="Confirmed points checked" value="' +
+      points.filter((p) => p.checked).length +
+      '" max="' +
+      Math.max(1, total) +
+      '"></progress></div>' +
       list.map(finding).join("") +
       (!points.length
         ? '<p class="empty">No project details found. Edit the request or add a point.</p>'
@@ -380,8 +540,9 @@ function save() {
   if (!name || (quote && !source.includes(quote)))
     return ($("error").textContent =
       "Enter a name and use an exact quote or leave the quote empty.");
+  snapshot();
   const p = editing || {
-    id: Math.max(-1, ...points.map((p) => p.id)) + 1,
+    id: nextId++,
     history: [],
   };
   Object.assign(p, {
@@ -391,8 +552,13 @@ function save() {
     status,
     checked: false,
     mine: true,
+    revision: (p.revision || 0) + 1,
     conflict: false,
-    start: quote ? source.indexOf(quote, gapPos ?? 0) : -1,
+    start: quote
+      ? p.quote === quote
+        ? p.start
+        : source.indexOf(quote, gapPos ?? 0)
+      : -1,
   });
   if (p.start < 0 && quote) p.start = source.indexOf(quote);
   if (!editing) points.push(p);
@@ -401,22 +567,24 @@ function save() {
 function update() {
   popup.close();
   filter = "All";
-  qs = ask(points);
+  if (!rounds.length) qs = ask(points);
   resetOutputs();
   render();
 }
 function questionPage() {
   return (
     panel(
-      "Top questions",
+      "Questions for the client",
       "messages-square",
-      "<p>Send these numbered questions to the client. Keep these numbers for follow-ups. Refresh for a new round after replies.</p>" +
+      "<p>Set " +
+        (round + 1) +
+        " · Copy these into your chat. Ask the client to keep the numbers and use a letter or a short answer.</p>" +
         qs
           .map((q) => '<div class="question">' + esc(q.line) + "</div>")
           .join("") +
         (!qs.length ? "<p>No open questions.</p>" : "") +
         '<div class="end">' +
-        btn("refresh", "Refresh questions", "rotate-ccw") +
+        btn("refresh", "Next set", "rotate-ccw") +
         btn("copyq", "Copy questions", "copy", "primary") +
         "</div>",
     ) + replies()
@@ -450,6 +618,10 @@ function brief() {
       points.filter((p) => p.status === "Excluded").map(describe),
     ) +
     section(
+      "Questions to ask first",
+      ask(points).map((q) => q.line),
+    ) +
+    section(
       "Checklist",
       confirmed
         .filter(
@@ -463,13 +635,21 @@ function brief() {
 }
 function briefPage() {
   const ready =
+    !coverage().gaps.length &&
+    !points.some((p) => p.conflict) &&
     points.some((p) => p.checked) &&
     points.every((p) => p.status !== "Confirmed" || p.checked);
   return (
     panel(
       "Project brief",
       "file-text",
-      '<p>Editing this draft changes your export only. Updating findings regenerates it.</p><textarea id="output">' +
+      "<p>Only confirmed work goes on the checklist. You can edit the wording below before sharing.</p>" +
+        (previousDraft
+          ? "<details><summary>Earlier edits</summary><textarea readonly>" +
+            esc(previousDraft) +
+            "</textarea></details>"
+          : "") +
+        '<textarea aria-label="Project brief" id="output">' +
         esc(custom || brief()) +
         '</textarea><div class="end">' +
         btn("download", "Download", "download") +
@@ -482,71 +662,148 @@ function briefPage() {
   );
 }
 function promisePage() {
+  const warnings = results?.filter((r) => r.label !== "Backed").length;
+  const rows = results
+    ?.map(
+      (r, i) =>
+        '<div class="pairRow"><div class="match"><div><small>Client</small>' +
+        esc(r.client || "Not mentioned") +
+        '</div><b class="tag ' +
+        (r.label === "Backed"
+          ? "Confirmed"
+          : ["Changed", "Hardened", "Out of scope"].includes(r.label)
+            ? "risk"
+            : "Unclear") +
+        '">' +
+        esc(r.label) +
+        "</b><div><small>Your reply</small>" +
+        esc(r.draft || "Not mentioned") +
+        '</div></div><label><input type="checkbox" aria-label="Verify match ' +
+        (i + 1) +
+        '" data-pair="' +
+        i +
+        '" ' +
+        (checkedPairs.has(i) ? "checked" : "") +
+        ">" +
+        esc(r.reason) +
+        "</label></div>",
+    )
+    .join("");
   return (
     "<div>" +
-    message() +
     panel(
-      "Your draft reply",
+      "Your reply",
       "pencil",
-      '<textarea id="draft" maxlength="4000" placeholder="Paste what you plan to send…">' +
+      '<p>Paste what you’re about to send. Your draft stays on this device.</p><textarea aria-label="Your reply" id="draft" maxlength="4000" placeholder="I can build…">' +
         esc(draft) +
-        '</textarea><div class="end">' +
+        "</textarea>" +
+        btn("starter", "Suggest a reply", "pencil", "bare blue") +
+        '<div class="end">' +
+        btn("copydraft", "Copy reply", "copy") +
         btn("compare", "Check promises", "shield-check", "primary") +
         "</div>",
     ) +
+    message() +
     "</div>" +
     panel(
-      "Promise Check",
+      "Compare the wording",
       "shield-check",
-      '<p>Local rules compare recognised claims. Tick each match you have verified. Review other wording manually.</p><div id="pairs">' +
+      '<div id="pairs">' +
         (results
-          ? results
-              .map(
-                (r, i) =>
-                  '<article><div class="pair"><b class="' +
-                  (r.label === "Backed" ? "Confirmed" : "Unclear") +
-                  '">' +
-                  r.label +
-                  "</b><small>Client · " +
-                  esc(r.client || "Not mentioned") +
-                  "</small><small>Draft · " +
-                  esc(r.draft || "Not mentioned") +
-                  '</small></div><input type="checkbox" aria-label="Verify match ' +
-                  (i + 1) +
-                  '" data-pair="' +
-                  i +
-                  '" ' +
-                  (checkedPairs.has(i) ? "checked" : "") +
-                  "></article>",
-              )
-              .join("") || "<p>No comparable details found.</p>"
-          : '<p class="empty">Check your draft to see what it adds, leaves out or turns into a promise.</p>') +
+          ? '<p role="status">' +
+            warnings +
+            ' to review · Tick a row after comparing the two sides. Local rules can miss unfamiliar phrases.</p><div class="match labels"><span>Client</span><span>Result</span><span>Your reply</span></div>' +
+            (rows ||
+              "<p>No familiar project terms found. Review the draft yourself.</p>")
+          : '<p class="empty">Run the check to catch new promises, changed details and requests you’ve left out.</p>') +
         "</div>",
     )
   );
 }
+function heading() {
+  const demo = source === sample;
+  const title =
+    tab === 0
+      ? demo
+        ? "Bakery website"
+        : "Review the request"
+      : ["", "Ask the client", "Promise Check", "Your project brief"][tab];
+  const about = [
+    "Check the highlighted words before you quote.",
+    "Start with the decisions that affect timing and cost.",
+    "Did a “maybe” turn into a promise?",
+    "Check the scope and copy what you’ve agreed.",
+  ][tab];
+  return (
+    '<div class="title row">' +
+    (demo && tab === 0 ? '<img class="bakery" alt="" src="bakery.svg">' : "") +
+    '<div class="intro"><div class="eyebrow">' +
+    esc(mode) +
+    " <span> / </span> " +
+    (points.some((p) => p.status === "Confirmed" && !p.checked)
+      ? "Draft"
+      : "In review") +
+    "</div><h1>" +
+    title +
+    "</h1><p>" +
+    about +
+    '</p></div><div class="actions">' +
+    (tab === 0
+      ? btn("questions", "Questions", "messages-square") +
+        btn("brief", "View brief", "file-text", "primary")
+      : btn("back", "Back to review", "arrow-left")) +
+    "</div></div>"
+  );
+}
+function nextStep() {
+  const p =
+    points.find((p) => p.conflict) ||
+    points.find((p) => p.status === "Unclear" && !questions[p.name]) ||
+    points.find((p) => p.status === "Unclear");
+  const hint = p
+    ? p.conflict
+      ? "The client gave different answers about " +
+        p.name.toLowerCase() +
+        ". Check which one still applies."
+      : p.name === "Online ordering"
+        ? "Should online ordering be part of the first version? Ask before including it in your price."
+        : p.name === "Deadline"
+          ? "The timing is still open. Ask for a firm launch date before quoting."
+          : "Check what the client means by “" +
+            p.quote +
+            "” before including it."
+    : qs.length
+      ? "Ask about the missing details before you commit to a price."
+      : "Review the brief before sharing it.";
+  return (
+    "<aside><strong>" +
+    icon("circle-help") +
+    " " +
+    (p?.conflict ? "Resolve this first" : "Before you quote") +
+    "</strong><p>" +
+    esc(hint) +
+    '</p><div class="row">' +
+    (qs.length ? btn("copyq", "Copy questions", "copy", "bare blue") : "") +
+    btn("checkpage", "Check a reply", "arrow-right", "bare blue") +
+    "</div></aside>"
+  );
+}
 function render() {
+  nextId = Math.max(nextId, 1 + Math.max(-1, ...points.map((p) => p.id)));
   $("nav").innerHTML = tabs
     .map((s, i) => btn("tab", s, tabIcons[i], tab === i ? "current" : "", i))
     .join("");
   main.innerHTML =
-    '<div class="row title"><div><h1>' +
-    ["Request review", "Client questions", "Promise Check", "Your brief"][tab] +
-    '</h1><div class="sub">' +
-    icon(mode === "Sample request" ? "book-open" : "lock-keyhole", 15) +
-    mode +
-    " <span>·</span> " +
-    (points.some((p) => p.status === "Confirmed" && !p.checked)
-      ? "Draft"
-      : "Review workspace") +
-    '</div></div><div class="actions">' +
-    (tab === 0
-      ? btn("copyq", "Copy questions", "copy") +
-        btn("brief", "View brief", "file-text", "primary")
-      : btn("back", "Workspace", "arrow-left")) +
-    '</div></div><div class="grid">' +
+    heading() +
+    (savedState
+      ? '<div class="undo">' +
+        btn("undo", "Undo last change", "undo-2", "bare") +
+        "</div>"
+      : "") +
+    '<div class="grid">' +
     [
-      () => "<div>" + message() + replies() + "</div>" + findings(),
+      () =>
+        "<div>" + message() + nextStep() + replies() + "</div>" + findings(),
       questionPage,
       promisePage,
       briefPage,
@@ -578,7 +835,17 @@ function go(n) {
 document.addEventListener("input", (e) => {
   const t = e.target;
   if (t.id === "input") $("len").textContent = t.value.length + " / 4000";
+  if ($("preview") && ["input", "ai"].includes(t.id)) {
+    $("preview").hidden = !$("ai").checked;
+    $("masked").textContent =
+      redact($("input").value) || "Paste a request above.";
+  }
   if (t.id === "reply") replyText = t.value;
+  if (t.id === "round") {
+    round = +t.value;
+    qs = rounds[round];
+    render();
+  }
   if (t.id === "draft") {
     draft = t.value;
     results = null;
@@ -625,7 +892,7 @@ document.addEventListener("click", (e) => {
       break;
     case "sample":
       $("input").value = sample;
-      $("len").textContent = sample.length + " / 4000";
+      $("input").dispatchEvent(new Event("input", { bubbles: true }));
       break;
     case "run":
       run(b);
@@ -664,6 +931,7 @@ document.addEventListener("click", (e) => {
       editor(null, b.textContent);
       break;
     case "ignore":
+      snapshot();
       ignored.push(gapPos);
       popup.close();
       render();
@@ -672,31 +940,66 @@ document.addEventListener("click", (e) => {
       save();
       break;
     case "remove":
+      snapshot();
       points = points.filter((x) => x.id !== +id);
       update();
       break;
+    case "undo":
+      undo();
+      break;
     case "refresh":
-      qs = ask(points);
-      render();
+      newRound();
       break;
     case "copyq":
-      if (tab === 0) qs = ask(points);
+      if (tab === 0 && JSON.stringify(qs) !== JSON.stringify(ask(points))) {
+        go(1);
+        toast("Check the numbered set. Choose Next set to update it.");
+        break;
+      }
+      if (!rounds.length && qs.length) rounds.push(qs);
       copy(qs.map((q) => q.line).join("\n"));
       break;
-    case "apply": {
-      const count = reply(points, qs, replyText);
-      if (!count)
-        return toast(
-          "No clear numbered answers matched. Check the question numbers.",
-        );
-      sources.push(replyText);
+    case "apply":
+      preview();
+      break;
+    case "accept": {
+      snapshot();
+      if (!rounds.length) rounds.push(qs);
+      points = pending.next;
+      sources.push({ raw: replyText, issues: pending.issues, set: round + 1 });
       replyText = "";
+      popup.close();
       resetOutputs();
       filter = "All";
       go(0);
-      toast(count + " answers recorded. Review changed points.");
+      toast("Reply applied. Check the updated points before sharing.");
       break;
     }
+    case "starter":
+      modal(
+        "Suggested reply",
+        '<p>Based on checked client details and open questions. Using this text replaces the current draft and selects the matching question set.</p><textarea id="suggested" readonly>' +
+          esc(starter(points)) +
+          "</textarea>",
+        "useDraft",
+        "Use this draft",
+      );
+      break;
+    case "useDraft":
+      draft = $("suggested").value;
+      popup.close();
+      results = null;
+      checkedPairs.clear();
+      if (ask(points).length) newRound();
+      else render();
+      break;
+    case "copydraft":
+      if (draft.trim()) copy(draft);
+      else toast("Write your reply first.");
+      break;
+    case "checkpage":
+      go(2);
+      break;
     case "compare":
       if (!draft.trim()) return toast("Enter a reply first.");
       results = promises(points, draft);
