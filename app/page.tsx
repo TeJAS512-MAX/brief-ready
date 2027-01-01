@@ -1,5 +1,6 @@
 "use client";
 import { coverage, type Gap } from "../lib/coverage";
+import { speakers, clientText, sentences, unsure } from "../lib/review";
 import PromisePanel from "./PromisePanel";
 import { round, reply, saved, type Round } from "../lib/reply";
 import { useState, useEffect } from "react";
@@ -43,12 +44,22 @@ export default function Home() {
   const [sources, setSources] = useState<Source[]>([sample]);
   const [points, setPoints] = useState(() => extract(bakery));
   const [input, setInput] = useState<string | null>(null);
+  const [client, setClient] = useState("");
+  const names = speakers(input ?? "");
+  const clean =
+    names.length > 1 ? clientText(input ?? "", client) : (input ?? "");
+  const [quick, setQuick] = useState(false);
   const [ai, setAi] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState("Saved sample");
   const [filter, setFilter] = useState("all");
   const [focus, setFocus] = useState("");
   const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), 4500);
+    return () => clearTimeout(t);
+  }, [notice]);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const result = brief(points);
   const [sets, setSets] = useState<Round[]>([]);
@@ -173,9 +184,9 @@ export default function Home() {
     );
   }
   async function run() {
-    if (!input?.trim() || input.length > 4000) return;
+    if (!input?.trim() || input.length > 4000 || !clean.trim()) return;
     setBusy(true);
-    const data = await analyze(input, "request", ai);
+    const data = await analyze(clean, "request", ai);
     setIgnored([]);
     selectGap(null);
     setSets([]);
@@ -183,7 +194,7 @@ export default function Home() {
     setPick("");
     setEpoch((e) => e + 1);
     saveSet(true);
-    setSources([{ id: "request", text: input }]);
+    setSources([{ id: "request", text: clean }]);
     change(data.points);
     setMode(
       data.partial ? "Partial · Local rules" : "Gemini + verified quotes",
@@ -266,12 +277,27 @@ export default function Home() {
             <a href="#brief">Brief</a>
             <a href="#promise">Promise Check</a>
           </nav>
-          <button className="primary" onClick={() => setInput("")}>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => {
+              setAi(false);
+              setClient("");
+              setInput("");
+            }}
+          >
             ＋ New request
           </button>
         </div>
       </header>
-      <main className="wrap" id="review">
+      <main
+        className="wrap"
+        id="review"
+        onChangeCapture={(e) => {
+          if ((e.target as HTMLElement).closest("article,#brief"))
+            saveSet(true);
+        }}
+      >
         {input !== null ? (
           <section className="compose">
             <h2>What did your client say?</h2>
@@ -283,10 +309,28 @@ export default function Home() {
               aria-label="Client request"
               autoFocus
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setClient("");
+                setInput(e.target.value);
+              }}
               placeholder="We need a website for…"
               disabled={busy}
             />
+            {names.length > 1 && (
+              <label>
+                This looks like a conversation. Which side is the client?
+                <select
+                  disabled={busy}
+                  value={client}
+                  onChange={(e) => setClient(e.target.value)}
+                >
+                  <option value="">Choose a speaker</option>
+                  {names.map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="row">
               <button onClick={() => setInput(bakery)} disabled={busy}>
                 Use bakery example
@@ -307,7 +351,7 @@ export default function Home() {
                 <p>
                   Google may review this filtered text. Check it before sending.
                 </p>
-                <pre>{redact(input).text}</pre>
+                <pre>{redact(clean).text}</pre>
               </>
             )}
             <div className="actions">
@@ -316,7 +360,7 @@ export default function Home() {
               </button>
               <button
                 className="primary"
-                disabled={busy || !input.trim() || input.length > 4000}
+                disabled={busy || !clean.trim() || input.length > 4000}
                 onClick={run}
               >
                 {busy ? "Analysing…" : "Analyse request"}
@@ -337,10 +381,32 @@ export default function Home() {
             </h2>
             <p>Check the highlighted words before you quote.</p>
           </div>
+          <button aria-pressed={quick} onClick={() => setQuick(!quick)}>
+            Quick view
+          </button>
           <a className="primary" href="#brief">
             View brief ↓
           </a>
         </div>
+        {quick && (
+          <section className="mb-5" aria-label="Quick view">
+            <h2>Ask these first</h2>
+            {latest.slice(0, 3).map((q) => (
+              <p key={q.id}>{q.line}</p>
+            ))}
+            <strong>Warnings</strong>
+            <p>
+              {uncovered.length} uncovered · {gaps.length} missing decisions
+            </p>
+            {points
+              .filter((p) => p.status !== "confirmed")
+              .map((p) => (
+                <p key={p.id}>
+                  “{p.quote}” · {p.status} · {p.reasons.join(", ")}
+                </p>
+              ))}
+          </section>
+        )}
         <div className="columns">
           <div className="stack">
             <section>
@@ -353,6 +419,25 @@ export default function Home() {
                   {highlights(s)}
                 </div>
               ))}
+              <details className="my-3">
+                <summary>Not sure about a sentence?</summary>
+                {sources
+                  .flatMap((s) => sentences(s.text, s.id))
+                  .map((s) => (
+                    <div key={s.id} className="row my-2">
+                      <p className="grow">{s.quote}</p>
+                      <button
+                        onClick={() => {
+                          change(unsure(points, s));
+                          setNotice("Marked unclear. Review the new question.");
+                          selectGap(null);
+                        }}
+                      >
+                        Not sure
+                      </button>
+                    </div>
+                  ))}
+              </details>
               <div className="legend">
                 <span className="confirmed">Confirmed</span>
                 <span className="unclear">Unclear</span>
@@ -372,6 +457,7 @@ export default function Home() {
                     </button>
                     <button
                       onClick={() => {
+                        saveSet(true);
                         setIgnored([...ignored, selected.id]);
                         selectGap(null);
                       }}
@@ -623,9 +709,7 @@ export default function Home() {
           Review each line before sharing. BriefReady never sends messages for
           you.
         </footer>
-        <div role="status" onClick={() => setNotice("")}>
-          {notice}
-        </div>
+        <div role="status">{notice}</div>
       </main>
     </>
   );

@@ -432,3 +432,36 @@ footer {
   background: #fff4e7;
   color: #743516;
 }
+summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: #175f49;
+  font-weight: 700;
+}
+details p {
+  white-space: pre-wrap;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #1643a4;
+  outline-offset: 2px;
+}
+nav a {
+  min-height: 28px;
+}
+@media (max-width: 410px) {
+  nav {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .hero img {
+    width: 68px;
+  }
+  .hero h2 {
+    font-size: 22px;
+  }
+  .hero .grow {
+    min-width: 135px;
+  }
+}

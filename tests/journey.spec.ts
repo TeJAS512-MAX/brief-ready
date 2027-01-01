@@ -1,0 +1,63 @@
+import { test, expect } from "@playwright/test";
+test("from a client message through review, questions, promises and deletion", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const click = async (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: /New request/ }).click();
+  await page
+    .getByLabel("Client request", { exact: true })
+    .fill("Me: Add login\nAlex: Need a blog");
+  await expect(page.getByText(/Which side/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Analyse request" }),
+  ).toBeDisabled();
+  await click("Use bakery example");
+  await click("Analyse request");
+  await expect(page.getByText(/Partial · Local/)).toBeVisible();
+  await click("Quick view");
+  await expect(page.getByText("Ask these first")).toBeVisible();
+  await click("Quick view");
+  await page.getByLabel("Checked menu page").check();
+  await click("Check promises");
+  await expect(page.locator(".pair b")).toHaveText([
+    "Backed",
+    "Hardened",
+    "Hardened",
+    "Added by you",
+    "Left out",
+  ]);
+  await click("Copy questions");
+  await page.reload();
+  await expect(page.getByLabel("Checked menu page")).toBeChecked();
+  await page
+    .getByLabel("Client reply", { exact: true })
+    .fill("1B, 2A, 3 = 25 Oct, also add a gallery");
+  await click("Apply reply");
+  await expect(page.getByLabel("brief", { exact: true })).toHaveValue(/25 Oct/);
+  await expect(page.getByLabel("checklist")).toHaveValue(/gallery/);
+  await expect(page.getByLabel("checklist")).not.toHaveValue(/ordering/);
+  await page.reload();
+  await expect(
+    page.getByText("Warm and traditional", { exact: true }),
+  ).toBeVisible();
+  await page.getByText("Not sure about a sentence?").click();
+  await page
+    .getByRole("button", { name: "Not sure", exact: true })
+    .first()
+    .click();
+  await expect(page.getByLabel("checklist")).not.toHaveValue(/menu page/);
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+    ).toBe(0);
+  }
+  await click("Delete my data");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("briefready-v2")))
+    .toBeNull();
+});
