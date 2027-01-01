@@ -8,7 +8,7 @@ export const hedge =
 export const negative =
   /\b(not(?! sure| yet| only| decided)|no(?! rush| later)|(?:don|doesn|didn|isn|aren|won|can|shouldn|wouldn)['’]t|do not(?! yet)|without|never|skip|excluding|remove|exclude|excluded)\b/i;
 export const vague =
-  /\b(modern|simple|nice|clean|good|fast|asap|soon|professional|user[ -]friendly|like amazon)\b/i;
+  /\b(modern|simple|nice|clean|good|fast|asap|soon|quickly|urgently|professional|user[ -]friendly|like amazon)\b/i;
 export const takeback =
   /\b(actually|instead|forget|drop|leave it|scrap|cancel)\b/i;
 export const broad =
@@ -27,7 +27,11 @@ export const injection =
 export function invalidDate(quote: string) {
   // Numeric dates can be ambiguous across locales. Require human review.
   if (/\d[/-]\d/.test(quote)) return true;
-  const match = quote.match(/\b(\d{1,2}) ([a-z]{3})[a-z]*(?: (20\d\d))?$/i);
+  const ordered = quote.replace(
+    /\b([a-z]{3,}) (\d{1,2})(?:,? (20\d\d))?$/i,
+    (_, month, day, year) => day + " " + month + (year ? " " + year : ""),
+  );
+  const match = ordered.match(/\b(\d{1,2}) ([a-z]{3})[a-z]*(?: (20\d\d))?$/i);
   if (!match) return false;
   const month = [
     "jan",
@@ -55,6 +59,16 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
   [
     "pages",
     "deliverable",
+    /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]page (?:website|site|app|portal)\b/i,
+  ],
+  [
+    "constraint",
+    "constraint",
+    /\b(?:mobile[ -]friendly|mobile[ -]first|responsive|android and ios|ios and android|offline access|keyboard accessible)\b/i,
+  ],
+  [
+    "pages",
+    "deliverable",
     /\b(?:menu|home|services|about us|about|contact|shop|products?|pricing|landing|\d+|one|two|three|four|five) pages?\b/i,
   ],
   [
@@ -70,8 +84,9 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
   [
     "date",
     "date",
-    /\b(?:asap|soon|no rush|(?:by |before |on |in |within |next )?(?:diwali|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d+ (?:days?|weeks?|months?)|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: 20\d\d)?|\d{1,4}[-/]\d{1,2}[-/]\d{1,4}))\b/i,
+    /\b(?:asap|soon|quickly|urgently|no rush|(?:by |before |on |in |within |next )?(?:diwali|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d+ (?:days?|weeks?|months?)|\d{1,4}[-/]\d{1,2}[-/]\d{1,4}))\b/i,
   ],
+  ["date", "date", calendarDate()],
   ["design", "constraint", vague],
   [
     "budget",
@@ -81,9 +96,13 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
   [
     "content",
     "responsibility",
-    /\b(?:(?:we|i|you|client) (?:will )?(?:provide|write|send) )?(?:copy|content|photos|images|text)\b/i,
+    /\b(?:(?:we|i|you|client)(?: will|['’]ll)? (?:provide|supply|write|send) (?:the )?)?(?:copy|content|photos|images|text)(?: and (?:the )?(?:copy|content|photos|images|text))?\b/i,
   ],
-  ["hosting", "responsibility", /\b(?:hosting|domain|vercel|aws|netlify)\b/i],
+  [
+    "hosting",
+    "responsibility",
+    /\b(?:(?:we|i|you|client)(?: will|['’]ll)? (?:handle|arrange|provide|manage) (?:the )?)?(?:domain and hosting|hosting|domain|vercel|aws|netlify)\b/i,
+  ],
   [
     "responsibilities",
     "responsibility",
@@ -106,8 +125,16 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
   ],
 ];
 export const decisions = [...new Set(patterns.map(([k]) => k))].filter(
-  (k) => k !== "project",
+  (k) => k !== "project" && k !== "constraint",
 );
+function calendarDate() {
+  const month =
+    "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+  return new RegExp(
+    String.raw`\b(?:by |before |on |in )?(?:\d{1,2} ${month}|${month} \d{1,2})(?:,? 20\d\d)?\b`,
+    "i",
+  );
+}
 export function topicFor(s: Suggestion) {
   if (s.category === "date") return "date";
   return (

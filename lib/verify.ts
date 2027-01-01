@@ -79,7 +79,17 @@ export function verify(
       )
         reasons.push("Check the budget range");
       if (excluded) reasons.push("Negation in this clause");
-      const wording = clause.replace(/\b\d{1,2}\s+May\b/gi, "date");
+      if (
+        topic === "pages" &&
+        /\b(?:up to|at least|at most|between|around|about \d+|maximum|minimum)\b|\d\s*(?:to|[-–])\s*\d/i.test(
+          clause,
+        )
+      )
+        reasons.push("Check the page count");
+      const wording = clause.replace(
+        /\b(?:\d{1,2}\s+May|May\s+\d{1,2})\b/gi,
+        "date",
+      );
       if (hedge.test(wording)) reasons.push("Conditional wording");
       if (background.test(full))
         reasons.push("Check whether this is a request or an example");
@@ -102,7 +112,10 @@ export function verify(
           "definition of done",
           "revisions",
         ].includes(topic) &&
-        !q.includes(" ")
+        (!q.includes(" ") ||
+          topic === "definition of done" ||
+          (["content", "hosting"].includes(topic) &&
+            !/^(?:we|you|client|i)\b/i.test(q)))
       )
         reasons.push("Details needed");
       points.push({

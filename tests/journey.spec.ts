@@ -108,3 +108,38 @@ test("review the wording, preserve edits and keep unknown client text", async ({
   );
   await expect(page.getByLabel("brief", { exact: true })).toHaveValue(/25 Oct/);
 });
+test("event example through editing and copying all three outputs on a phone", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /New request/ }).click();
+  const source = "Build a modern website quickly";
+  await page.getByLabel("Client request", { exact: true }).fill(source);
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  await expect(page.locator(".quote")).toHaveText(source);
+  await expect(page.locator(".quote .unclear")).toHaveText([
+    "modern",
+    "quickly",
+  ]);
+  const clipboard = async () =>
+    (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
+  await page.getByRole("button", { name: "Copy questions" }).click();
+  await expect.poll(clipboard).toContain("quickly");
+  await expect.poll(clipboard).toContain("supply the text");
+  const checklist = page.getByLabel("checklist", { exact: true });
+  await expect(checklist).toHaveValue("[ ] website");
+  for (const name of ["brief", "checklist"]) {
+    const field = page.getByLabel(name, { exact: true });
+    const updated = (await field.inputValue()) + "\nMy review note";
+    await field.fill(updated);
+    await page
+      .getByRole("button", { name: "Copy " + name, exact: true })
+      .click();
+    await expect
+      .poll(clipboard)
+      .toBe("Draft, not checked · Your edits\n" + updated);
+  }
+});

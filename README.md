@@ -47,7 +47,7 @@ npm run test:e2e
 
 The end-to-end test starts the production build. To use an installed Chrome instead of downloading Chromium, set PLAYWRIGHT_CHANNEL to chrome. For a normal production start use npm start after building.
 
-Local verification covers 122 Vitest tests across eleven files, strict type checking, the Next.js production build and two Playwright journeys in Chrome. They exercise speaker selection, five promise labels, reload, reply history, coverage, previous edits, data deletion and width checks at 320, 390, 768 and 1280 pixels. No live key is required for automated tests.
+Local verification covers 139 Vitest tests across twelve files, strict type checking, the Next.js production build and three Playwright journeys in Chrome. They exercise the event example, phone clipboard contents for all outputs, speaker selection, five promise labels, reload, reply history, coverage, previous edits, data deletion and width checks at 320, 390, 768 and 1280 pixels. No live key is required for automated tests.
 
 ## AI assistance and assets
 

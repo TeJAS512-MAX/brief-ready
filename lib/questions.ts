@@ -33,8 +33,12 @@ export function ask(points: Point[]) {
         flagged: false,
       }))
     : [];
+  const needsScope =
+    gaps.some((g) => g.topic === "pages") &&
+    gaps.some((g) => g.topic === "features");
   function rank(t: string) {
     if (t === "features") return -1;
+    if (needsScope && (t === "pages" || t === "content")) return -0.5;
     return [
       "features",
       "pages",
@@ -72,7 +76,9 @@ export function ask(points: Point[]) {
           ? "Which " + topic + " should I use? Please clarify “" + quote + "”."
           : topic === "features" && quote
             ? "When should we include “" + quote + "”?"
-            : (prompts[topic] ?? "Could you clarify “" + quote + "”?");
+            : topic === "date" && quote
+              ? "You mentioned “" + quote + "”. " + prompts.date
+              : (prompts[topic] ?? "Could you clarify “" + quote + "”?");
       return {
         id,
         topic,

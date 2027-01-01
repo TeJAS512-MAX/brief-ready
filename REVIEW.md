@@ -50,3 +50,16 @@ The review distinguishes a word being present, a rule proposing a status, a clie
 - One workspace is stored as plain text in the browser. It does not synchronise across devices. Storage can be unavailable, cleared, modified or full. Unsubmitted drafts and pairing corrections are transient. Delete my data clears this app's saved workspace on this origin. It cannot recall copied text or prior provider requests.
 - Masking is pattern-based. Names, passwords, uncommon contact formats and identifiers can escape it. Inspect the preview before opting in. The public deployment requires a separately configured server key for each live provider. No Google Cloud account-level quota was configured here. In-memory limits can reset or differ across server instances.
 - Keyboard controls, text labels, focus styling, colour contrast and narrow layouts were reviewed. A formal WCAG 2.2 AA audit, screen reader testing, broad device testing and independent client studies remain outstanding. Regression tests are not a measured accuracy benchmark.
+
+## Review against the event rubric
+
+Try “Build a modern website quickly” in New request. The first version missed “quickly” and offered a revisions question ahead of the deadline. After the fix the only task is the website. Both vague terms link to their source. The questions cover design, launch date, features, pages and content. A phone-sized Chrome test compares all three clipboard outputs and verifies that user edits carry the draft label.
+
+| Build and Finish evidence | How to verify |
+| --- | --- |
+| Core workflow and completeness | [Event cases](tests/rubric.test.ts) and [three browser journeys](tests/journey.spec.ts) cover paste, review, copy, reply and deletion. |
+| Technical decisions | The browser masks contacts and keeps the source. Optional server calls use Zod and provider limits. Exact quote offsets and clause rules determine labels. Templates and manual decisions control exports. |
+| Three improvements | [Promise Check](lib/promise.ts) compares draft claims, [Coverage Check](lib/coverage.ts) surfaces unmatched text and [Reply by Number](lib/reply.ts) preserves earlier decisions. |
+| Reliability | The first event-specific run failed 14 of 17 checks. The final run passed all 17 including ambiguous counts, ownership, dates and mobile constraints. These are development cases. |
+| Usability and feedback | Browser tests cover narrow screens and real clipboard contents. The planned interviews and timed trials remain open. |
+| Roadmap | First observe five freelancers and two clients completing a brief. Record missed decisions, incorrect confirmations and time to copy questions. Then compare against the same-model baseline on unseen requests and review flagged cases. Test keyboard and screen-reader navigation before expanding language support. |
