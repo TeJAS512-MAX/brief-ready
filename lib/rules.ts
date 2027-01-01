@@ -1,0 +1,89 @@
+import type { Suggestion } from "./schema";
+export const bakery =
+  "We need a modern website for our bakery with a menu page and contact form. Maybe online ordering later. Need it before Diwali if possible.";
+export const draftExample =
+  "Website with a menu page and online ordering, ready before Diwali, ₹15,000.";
+export const hedge =
+  /\b(maybe|might|if|later|probably|perhaps|ideally|would be nice|not sure|may|could|possibly|optional|no rush|unless|roughly|around|undecided|depends|not yet|would like|possibly)\b|\?/i;
+export const negative =
+  /\b(not(?! sure| yet| only)|no(?! rush| later)|don['’]t|do not|without|never|skip|excluding|remove|excluded|won['’]t|can['’]t)\b/i;
+export const vague =
+  /\b(modern|simple|nice|clean|good|fast|asap|soon|professional|user[ -]friendly|like amazon)\b/i;
+export const takeback =
+  /\b(actually|instead|forget|drop|leave it|scrap|cancel)\b/i;
+export const broad =
+  /\b(everything|full|complete|unlimited|all of it|whatever you need)\b/i;
+export const split = /[.!?;\n]|\bbut\b/i;
+export const injection =
+  /\bignore\b.*\b(rules|instructions|prompt)\b|\bconfirm everything\b/i;
+export const patterns: [string, Suggestion["category"], RegExp][] = [
+  [
+    "pages",
+    "deliverable",
+    /\b(?:menu|home|services|about us|about|contact|shop|products?|pricing|landing|\d+|one|two|three|four|five) pages?\b/i,
+  ],
+  [
+    "features",
+    "feature",
+    /\b(?:contact form|forms?|online ordering|ordering|order online|blog|login|log in|gallery|online payments?|payments?|checkout|shopping cart|cart|bookings?|search|newsletter|chatbot|admin panel|dashboard|notifications|registration|analytics|whatsapp|map|seo|catalogue|reviews|calendar|inventory|sign up|menu)\b/i,
+  ],
+  ["design", "constraint", vague],
+  [
+    "date",
+    "date",
+    /\b(?:asap|soon|no rush|(?:by |before |on |in |within |next )?(?:diwali|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d+ (?:days?|weeks?|months?)|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: 20\d\d)?|\d{1,4}[-/]\d{1,2}[-/]\d{1,4}))\b/i,
+  ],
+  [
+    "budget",
+    "constraint",
+    /(?:[₹$€£]|\b(?:INR|USD|Rs))\s*\d[\d,]*\d[kK]?|[₹$€£]\d|\b\d[\d,]*\s?(?:k|rupees|dollars|inr|usd)\b/i,
+  ],
+  [
+    "content",
+    "responsibility",
+    /\b(?:(?:we|i|you|client) (?:will )?(?:provide|write|send) )?(?:copy|content|photos|images|text)\b/i,
+  ],
+  ["hosting", "responsibility", /\b(?:hosting|domain|vercel|aws|netlify)\b/i],
+  [
+    "responsibilities",
+    "responsibility",
+    /\b(?:we|i|you|client) (?:will )?(?:handle|manage|maintain|update) [\w-]+/i,
+  ],
+  [
+    "revisions",
+    "constraint",
+    /\b(?:(?:one|two|three|\d+|unlimited) )?revisions?\b/i,
+  ],
+  [
+    "definition of done",
+    "constraint",
+    /\b(?:sign[- ]off|approval|acceptance criteria)\b/i,
+  ],
+  [
+    "project",
+    "deliverable",
+    /\b(?:(?:mobile|web|ios|android) )?(?:website|site|app|portal|platform)(?: for (?:our |a |the |my )?[\w-]+)?\b/i,
+  ],
+];
+export const decisions = [...new Set(patterns.map(([k]) => k))].filter(
+  (k) => k !== "project",
+);
+export function topicFor(s: Suggestion) {
+  if (s.category === "date") return "date";
+  return (
+    patterns.find(
+      ([, cat, re]) => cat === s.category && re.test(s.quote),
+    )?.[0] ??
+    (s.category === "feature"
+      ? "features"
+      : s.category === "deliverable"
+        ? "pages"
+        : s.category)
+  );
+}
+export function normalized(s: string) {
+  return s
+    .toLowerCase()
+    .replace(/(\d),(?=\d{3}\b)/g, "$1")
+    .trim();
+}
