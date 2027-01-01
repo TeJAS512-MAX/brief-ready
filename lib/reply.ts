@@ -1,0 +1,141 @@
+import { z } from "zod";
+import { point, type Point } from "./schema";
+import { extract, reconcile } from "./verify";
+import { hedge, negative, vague, normalized } from "./rules";
+const list = z.object({
+  code: z.string(),
+  questions: z.array(
+    z.object({
+      id: z.string(),
+      line: z.string(),
+      topic: z.string(),
+      options: z.array(z.string()),
+    }),
+  ),
+});
+export type Round = z.infer<typeof list>;
+export const saved = z.object({
+  sets: z.array(list),
+  points: z.array(point),
+  sources: z
+    .array(z.object({ id: z.string(), text: z.string().max(4000) }))
+    .min(1),
+  mode: z.string(),
+  edits: z.record(z.string(), z.string()),
+  ignored: z.array(z.string()),
+});
+export function round(questions: Round["questions"], n: number) {
+  return { questions, code: "Q" + (272 + n).toString(36).toUpperCase() };
+}
+export function reply(
+  original: Point[],
+  list: Round,
+  text: string,
+  sourceId: string,
+) {
+  let points = original.map((p) => ({ ...p }));
+  let used = 0;
+  const skipped: string[] = [];
+  const code = text.trim().match(/^Q[0-9A-Z]{2,}\b/i)?.[0];
+  if (code && code.toUpperCase() !== list.code)
+    return { points, used, skipped: [code] };
+  let offset = code ? text.indexOf(code) + code.length : 0;
+  for (const piece of text.slice(offset).split(/[,;](?!\d{3}\b)|\n/)) {
+    const raw = piece.trim();
+    if (!raw) continue;
+    const start = text.indexOf(raw, offset);
+    offset = start + raw.length;
+    const m = raw.match(/^(\d+)(?:\s*[=:.)]\s*|\s+|(?=[A-C]$))(.+)$/i);
+    if (!m) {
+      if (/^\d|^(yes|no|ok)$/i.test(raw)) {
+        skipped.push(raw);
+        continue;
+      }
+      const extra = extract(raw, [], sourceId).map((p) => ({
+        ...p,
+        id: sourceId + "-" + (start + p.start),
+        start: start + p.start,
+        end: start + p.end,
+      }));
+      if (!extra.length) skipped.push(raw);
+      points.push(...extra);
+      used += extra.length;
+      continue;
+    }
+    const q = list.questions[Number(m[1]) - 1];
+    const a = m[2].trim();
+    if (!q || !a) {
+      skipped.push(raw);
+      continue;
+    }
+    const choice = /^[abc]$/i.test(a)
+      ? q.options["ABC".indexOf(a.toUpperCase())]
+      : undefined;
+    const parsed = extract(a);
+    if (
+      !choice &&
+      (q.options.length ||
+        /^(yes|no|ok|unsure|tbd|unknown|[a-z])$/i.test(a) ||
+        hedge.test(a) ||
+        negative.test(a) ||
+        vague.test(a) ||
+        (["budget", "date", "revisions"].includes(q.topic) &&
+          !parsed.some(
+            (p) =>
+              p.topic === q.topic && p.quote === a && p.status === "confirmed",
+          )))
+    ) {
+      skipped.push(raw);
+      continue;
+    }
+    let p = points.find((x) => x.id === q.id);
+    if (!p && q.id.startsWith("missing-")) {
+      const at = start + raw.lastIndexOf(a);
+      p = {
+        id: q.id,
+        topic: q.topic,
+        sourceId,
+        quote: a,
+        start: at,
+        end: at + a.length,
+        category:
+          q.topic === "date"
+            ? "date"
+            : q.topic === "features"
+              ? "feature"
+              : q.topic === "pages"
+                ? "deliverable"
+                : "constraint",
+        status: "missing",
+        history: [],
+        reasons: [],
+        checked: false,
+        reportedByUser: false,
+      };
+      points.push(p);
+    }
+    if (!p) {
+      skipped.push(raw);
+      continue;
+    }
+    const value = choice
+      ? q.topic === "features"
+        ? p.quote + " — " + choice
+        : choice
+      : a;
+    const conflict =
+      p.reasons.includes("Conflicting messages") ||
+      (!!p.value && normalized(p.value) !== normalized(value));
+    p.history = [...p.history, list.code + " · " + q.line + " → " + raw];
+    p.checked = false;
+    p.value = value;
+    p.reasons = conflict ? ["Conflicting messages"] : [];
+    p.status = conflict
+      ? "unclear"
+      : choice === "Later" || choice === "Not needed"
+        ? "excluded"
+        : "confirmed";
+    used++;
+  }
+  return { points: reconcile(points), used, skipped };
+}

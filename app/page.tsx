@@ -1,7 +1,8 @@
 "use client";
 import { coverage, type Gap } from "../lib/coverage";
 import PromisePanel from "./PromisePanel";
-import { useState } from "react";
+import { round, reply, saved, type Round } from "../lib/reply";
+import { useState, useEffect } from "react";
 import { bakery } from "../lib/rules";
 import { redact } from "../lib/redact";
 import { extract, missing } from "../lib/verify";
@@ -50,13 +51,100 @@ export default function Home() {
   const [notice, setNotice] = useState("");
   const [edits, setEdits] = useState<Record<string, string>>({});
   const result = brief(points);
-  const questions = ask(points);
+  const [sets, setSets] = useState<Round[]>([]);
+  const [answer, setAnswer] = useState("");
+  const [pick, setPick] = useState("");
+  const [ready, readySet] = useState(false);
+  const [saving, saveSet] = useState(false);
+  const [epoch, setEpoch] = useState(0);
+  const [warning, warn] = useState("");
+  const latest = ask(points);
+  const current = sets.at(-1) ?? round(latest, 0);
+  const questions = current.questions;
   const gaps = missing(points);
   const [ignored, setIgnored] = useState<string[]>([]);
   const [selected, selectGap] = useState<Gap | null>(null);
   const uncovered = sources.flatMap((s) =>
     coverage(s.text, s.id, points, ignored),
   );
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("briefready-v2");
+      if (raw) {
+        const s = saved.parse(JSON.parse(raw));
+        setPoints(s.points);
+        setSources(s.sources);
+        setSets(s.sets);
+        setMode(s.mode);
+        setIgnored(s.ignored);
+        setEdits(s.edits);
+        saveSet(true);
+      }
+    } catch {
+      warn("Local storage unavailable or invalid. Keep a copy of your work.");
+    }
+    readySet(true);
+  }, []);
+  useEffect(() => {
+    if (ready && saving)
+      try {
+        localStorage.setItem(
+          "briefready-v2",
+          JSON.stringify({ sources, points, mode, sets, ignored, edits }),
+        );
+      } catch {
+        warn("Couldn’t save changes. Copy your work before leaving.");
+      }
+  }, [ready, saving, sources, points, mode, sets, ignored, edits]);
+  function clearData() {
+    try {
+      localStorage.removeItem("briefready-v2");
+      warn("");
+    } catch {
+      warn("Could not clear browser storage. Clear site data in your browser.");
+    }
+    setSources([sample]);
+    change(extract(bakery));
+    saveSet(false);
+    setSets([]);
+    setPick("");
+    setAnswer("");
+    setEpoch((e) => e + 1);
+    setMode("Saved sample");
+    setIgnored([]);
+    selectGap(null);
+    setInput(null);
+    setNotice("");
+    setAi(false);
+    setFocus("");
+  }
+  function applyReply() {
+    const code =
+      answer
+        .trim()
+        .match(/^Q[0-9A-Z]{2,}\b/i)?.[0]
+        .toUpperCase() ||
+      pick ||
+      current.code;
+    const set = [...sets, current].find((s) => s.code === code);
+    if (!set)
+      return setNotice("Unknown question code. Choose the matching list.");
+    const id = "reply-" + sources.length;
+    const next = reply(points, set, answer, id);
+    if (!next.used)
+      return setNotice("No clear answer found. Check the number and choices.");
+    setSources([...sources, { id, text: answer }]);
+    change(next.points);
+    saveSet(true);
+    selectGap(null);
+    setSets(sets.length ? sets : [current]);
+    setAnswer("");
+    setNotice(
+      next.skipped.length
+        ? "Some answers stayed open: " + next.skipped.join(", ")
+        : "Reply applied. Check the updated lines.",
+    );
+  }
   function addGap(g: Gap) {
     change([
       ...points,
@@ -74,6 +162,7 @@ export default function Home() {
     selectGap(null);
   }
   function change(next: Point[]) {
+    saveSet(true);
     setPoints(next);
     setEdits({});
     setFilter("all");
@@ -89,6 +178,11 @@ export default function Home() {
     const data = await analyze(input, "request", ai);
     setIgnored([]);
     selectGap(null);
+    setSets([]);
+    setAnswer("");
+    setPick("");
+    setEpoch((e) => e + 1);
+    saveSet(true);
     setSources([{ id: "request", text: input }]);
     change(data.points);
     setMode(
@@ -290,9 +384,17 @@ export default function Home() {
             </section>
             <section id="questions">
               <div className="row">
-                <h2>Ask the client</h2>
+                <h2>Ask the client · {current.code}</h2>
                 <button
-                  onClick={() => copy(questions.map((q) => q.line).join("\n"))}
+                  onClick={() => {
+                    saveSet(true);
+                    if (!sets.length) setSets([current]);
+                    copy(
+                      current.code +
+                        "\n" +
+                        questions.map((q) => q.line).join("\n"),
+                    );
+                  }}
                   disabled={!questions.length}
                 >
                   Copy questions
@@ -304,6 +406,48 @@ export default function Home() {
                 </p>
               ))}
               {!questions.length && <p>No open questions.</p>}
+              {sets.length > 0 &&
+                JSON.stringify(questions) !== JSON.stringify(latest) && (
+                  <button
+                    onClick={() => {
+                      setSets([...sets, round(latest, sets.length)]);
+                      setPick("");
+                    }}
+                  >
+                    Generate next questions
+                  </button>
+                )}
+              <hr className="my-4 border-stone-200" />
+              <h2>Client reply</h2>
+              {sets.length > 1 && (
+                <select
+                  aria-label="Question set"
+                  value={pick || current.code}
+                  onChange={(e) => setPick(e.target.value)}
+                >
+                  {sets.map((s) => (
+                    <option key={s.code}>{s.code}</option>
+                  ))}
+                </select>
+              )}
+              <p>
+                Paste numbered answers or a new message. Replies are checked
+                locally.
+              </p>
+              <textarea
+                aria-label="Client reply"
+                maxLength={4000}
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value)}
+                placeholder="1B, 2A, 3 = 25 Oct"
+              />
+              <button
+                className="primary"
+                disabled={!answer.trim()}
+                onClick={applyReply}
+              >
+                Apply reply
+              </button>
             </section>
           </div>
           <div className="stack">
@@ -373,6 +517,15 @@ export default function Home() {
                       >
                         “{p.quote}”
                       </button>
+                      {p.value && <b>{p.value}</b>}
+                      {p.history.length > 0 && (
+                        <details>
+                          <summary>History ({p.history.length})</summary>
+                          {p.history.map((h, i) => (
+                            <p key={i}>{h}</p>
+                          ))}
+                        </details>
+                      )}
                       {p.reasons.length > 0 && (
                         <small>{p.reasons.join(" · ")}</small>
                       )}
@@ -454,11 +607,19 @@ export default function Home() {
           </div>
         </section>
         <PromisePanel
-          key={sources[0].text}
+          key={epoch}
           points={points}
           demo={sources[0].text === bakery}
         />
         <footer>
+          <p>
+            {warning ||
+              "Requests, replies and edits are saved in this browser."}
+          </p>
+          <button disabled={busy} onClick={clearData}>
+            Delete my data
+          </button>
+          <br />
           Review each line before sharing. BriefReady never sends messages for
           you.
         </footer>
