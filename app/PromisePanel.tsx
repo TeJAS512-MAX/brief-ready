@@ -29,7 +29,7 @@ export default function PromisePanel({
   const [ai, setAi] = useState(false),
     [busy, setBusy] = useState(false);
   const [pairs, setPairs] = useState<Pair[] | null>(null);
-  const [partial, setPartial] = useState(true);
+  const [provider, setProvider] = useState("");
   const [fixes, setFixes] = useState<Record<string, string>>({});
   const masked = redact(draft);
   const rows = pairs ? compare(points, draft, pairs, fixes) : [];
@@ -46,7 +46,7 @@ export default function PromisePanel({
     setBusy(true);
     setFixes({});
     let next: Pair[] = [],
-      local = true;
+      used = "";
     if (ai)
       try {
         const r = await fetch("/api/pair", {
@@ -59,17 +59,21 @@ export default function PromisePanel({
               quote: redact(p.value ?? p.quote).text,
             })),
           }),
-          signal: AbortSignal.timeout(16000),
+          signal: AbortSignal.timeout(29000),
         });
         const body = await r.json();
-        if (r.ok && !body.partial) {
+        if (
+          r.ok &&
+          !body.partial &&
+          ["OpenAI", "Gemini"].includes(body.provider)
+        ) {
           next = pairOutput
             .parse({ pairs: body.pairs })
             .pairs.filter((p) => !p.draftQuote?.includes("["));
-          local = false;
+          used = body.provider;
         }
       } catch {}
-    setPartial(local);
+    setProvider(used);
     setPairs(next);
     setBusy(false);
   }
@@ -96,7 +100,7 @@ export default function PromisePanel({
           disabled={busy}
           onChange={(e) => setAi(e.target.checked)}
         />{" "}
-        Send filtered draft and client quotes to Gemini for matching
+        Match filtered draft and client quotes with OpenAI (Gemini backup)
       </label>
       {ai && (
         <pre>
@@ -117,8 +121,8 @@ export default function PromisePanel({
       {pairs && (
         <>
           <p>
-            {partial ? "Partial · Local rules" : "Gemini + rules"} · Review each
-            match. Use the list to correct a pairing.
+            {provider ? provider + " + rules" : "Partial · Local rules"} ·
+            Review each match. Use the list to correct a pairing.
           </p>
           {!rows.some((r) => r.draftQuote) && (
             <p role="status">

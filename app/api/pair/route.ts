@@ -21,8 +21,9 @@ export async function POST(req: Request) {
   );
   return Response.json({
     partial: !result,
+    provider: result?.provider ?? null,
     pairs:
-      result?.pairs.filter(
+      result?.value.pairs.filter(
         (p) =>
           p.draftQuote &&
           draft.includes(p.draftQuote) &&

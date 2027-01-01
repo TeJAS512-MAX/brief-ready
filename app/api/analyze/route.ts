@@ -16,11 +16,12 @@ export async function POST(req: Request) {
     { text },
     output,
   );
-  const points = verify(text, result?.points ?? []).map(
+  const points = verify(text, result?.value.points ?? []).map(
     ({ category, quote }) => ({ category, quote }),
   );
   return Response.json({
-    partial: !result || (!!result.points.length && !points.length),
+    provider: result?.provider ?? null,
+    partial: !result || (!!result.value.points.length && !points.length),
     points,
   });
 }

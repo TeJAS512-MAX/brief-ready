@@ -1,4 +1,4 @@
-import { expect, test, vi, afterEach } from "vitest";
+import { expect, test, vi, afterEach, beforeEach } from "vitest";
 import { POST } from "../app/api/analyze/route";
 import { bakery } from "../lib/rules";
 import { quota } from "../app/api/model";
@@ -11,6 +11,9 @@ vi.mock("@google/genai", () => ({
     models = { generateContent: generate };
   },
 }));
+beforeEach(() => {
+  vi.stubEnv("OPENAI_API_KEY", "");
+});
 afterEach(() => vi.unstubAllEnvs());
 function call(text: string) {
   return POST(

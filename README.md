@@ -17,7 +17,7 @@ npm run dev
 
 Open [localhost on port 3000](http://127.0.0.1:3000). No key is needed to use local rules. The previous JavaScript prototype is archived under legacy and excluded from deployment. The Next.js app uses strict TypeScript, Tailwind, Zod and the official Google Gen AI SDK.
 
-For Gemini suggestions, copy .env.example to .env.local, set GEMINI_API_KEY privately and keep GEMINI_MODEL at gemini-flash-lite-latest or choose a compatible Flash model. Restart the server. On Vercel use the Next.js framework preset and server-side Production environment variables, then redeploy. Never expose keys through NEXT_PUBLIC variables. Set a provider-side quota in Google Cloud before enabling public AI traffic.
+For optional AI analysis, copy .env.example to .env.local and configure OPENAI_API_KEY and GEMINI_API_KEY privately. On Vercel, set both as Sensitive Production variables and redeploy. Never use NEXT_PUBLIC for secrets. OPENAI_MODEL defaults to gpt-4.1-mini and GEMINI_MODEL defaults to gemini-flash-lite-latest. Set usage limits with each provider before public use.
 
 ## Two-minute demo
 
@@ -29,7 +29,7 @@ For Gemini suggestions, copy .env.example to .env.local, set GEMINI_API_KEY priv
 
 ## Verification and privacy
 
-The browser masks common emails, UPI IDs and phone numbers. Remove names and passwords yourself. Only opt into Gemini after checking the preview. The server validates the request, applies limits of eight calls per visitor per minute and 100 per day per instance, and validates the model response. Missing credentials, malformed responses, quota and service failures leave local analysis available with a Partial label.
+The browser masks common emails, UPI IDs and phone numbers. Remove names and passwords yourself. Enable Include AI suggestions after checking the preview. Promise Check has separate consent. OpenAI receives the masked request first. If it is unavailable or returns invalid structured data, Gemini can receive the same input. An explicit model refusal goes straight to local rules. The server validates the request, applies limits of eight calls per visitor per minute and 100 per day per instance, and validates the model response. Missing credentials, malformed responses, quota and service failures leave local analysis available with a Partial label.
 
 The verifier finds the exact quote in the source, checks surrounding clauses and records reasons and offsets. Rules assign statuses, and only reviewers set ticks. Unrecognised model-only findings wait for review. Brief and checklist templates use the decisions, not generated prose. Common assumptions and remaining failure cases are listed in [REVIEW.md](REVIEW.md).
 
@@ -47,9 +47,8 @@ npm run test:e2e
 
 The end-to-end test starts the production build. To use an installed Chrome instead of downloading Chromium, set PLAYWRIGHT_CHANNEL to chrome. For a normal production start use npm start after building.
 
-Local verification covers 115 Vitest tests across ten files, strict type checking, the Next.js production build and two Playwright journeys in Chrome. They exercise speaker selection, five promise labels, reload, reply history, coverage, previous edits, data deletion and width checks at 320, 390, 768 and 1280 pixels. No live key is required for automated tests.
+Local verification covers 122 Vitest tests across eleven files, strict type checking, the Next.js production build and two Playwright journeys in Chrome. They exercise speaker selection, five promise labels, reload, reply history, coverage, previous edits, data deletion and width checks at 320, 390, 768 and 1280 pixels. No live key is required for automated tests.
 
 ## AI assistance and assets
 
-OpenAI Codex assisted with implementation, design, testing, debugging and documentation. Google Gemini is the optional runtime extraction and pairing model. The current Next.js app does not use OpenAI at runtime. Manrope and Fraunces font licences are included under public/fonts.
-
+OpenAI Codex assisted with implementation, design, testing, debugging and documentation. OpenAI is the primary optional runtime provider for extraction and pairing. Google Gemini is the backup. Provider tests use simulated responses and require no credentials. Manrope and Fraunces font licences are included under public/fonts.

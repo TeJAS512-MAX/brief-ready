@@ -21,10 +21,14 @@ async function analyze(text: string, id: string, useAI: boolean) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: masked.text }),
-        signal: AbortSignal.timeout(16000),
+        signal: AbortSignal.timeout(29000),
       });
       const data = await r.json();
-      if (r.ok && !data.partial) {
+      if (
+        r.ok &&
+        !data.partial &&
+        ["OpenAI", "Gemini"].includes(data.provider)
+      ) {
         const { points } = output.parse({ points: data.points });
         return {
           points: extract(
@@ -35,6 +39,7 @@ async function analyze(text: string, id: string, useAI: boolean) {
             id,
           ),
           partial: false,
+          provider: data.provider,
         };
       }
     } catch {}
@@ -221,7 +226,9 @@ export default function Home() {
     setSpeaker("");
     setQuick(false);
     setMode(
-      data.partial ? "Partial · Local rules" : "Gemini + verified quotes",
+      data.partial
+        ? "Partial · Local rules"
+        : data.provider + " + verified quotes",
     );
     setInput(null);
     setFocus("");
@@ -383,12 +390,13 @@ export default function Home() {
                 onChange={(e) => setAi(e.target.checked)}
                 disabled={busy}
               />{" "}
-              Include Gemini suggestions
+              Include AI suggestions (OpenAI with Gemini backup)
             </label>
             {ai && (
               <>
                 <p>
-                  Google may review this filtered text. Check it before sending.
+                  Check the filtered text before sending it to OpenAI. If
+                  unavailable, Google Gemini may receive the same text.
                 </p>
                 <pre>{redact(clean).text}</pre>
               </>
