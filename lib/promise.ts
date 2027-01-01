@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { text, type Point } from "./schema";
-import { extract, context } from "./verify";
+import { extract, context, verify } from "./verify";
 import { broad, hedge, negative, normalized, split } from "./rules";
 export const pair = z.strictObject({
   draftQuote: text.nullable(),
@@ -42,7 +42,9 @@ export function compare(
       /^(website|app|site)$/i.test(q)
     )
       continue;
-    const start = draft.indexOf(q);
+    const evidence = verify(draft, [{ category: "feature", quote: q }])[0];
+    if (!evidence) continue;
+    const start = evidence.start;
     if (
       !claims.some(
         (c) => c.start < start + q.length && start < c.start + c.quote.length,
@@ -73,18 +75,20 @@ export function compare(
       ? eligible.find((p) => p.id === corrections[key])
       : match;
     const clause = context(draft, start).clause;
+    const numbers = (s: string) => normalized(s).match(/\d+/g)?.join("|") ?? "";
+    const differentAmount = p && numbers(p.value ?? p.quote) !== numbers(quote);
     const label = negative.test(clause)
       ? "Excluded by you"
       : broad.test(quote)
         ? "Broad promise"
-        : !p || p.status === "excluded"
+        : !p || differentAmount || p.status === "excluded"
           ? "Added by you"
           : p.status === "confirmed"
             ? "Backed"
             : hedge.test(clause)
               ? "Still open"
               : "Hardened";
-    if (p) seen.add(p.id);
+    if (p && !differentAmount) seen.add(p.id);
     rows.push({
       draftQuote: quote,
       client:

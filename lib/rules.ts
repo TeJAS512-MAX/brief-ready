@@ -14,9 +14,18 @@ export const takeback =
 export const broad =
   /\b(everything|full|complete|unlimited|all of it|whatever you need)\b/i;
 export const split = /[.!?;\n]|\bbut\b/i;
+export const background =
+  /\b(old|existing|current|previous|currently|already|used to|previously|had|or|either|considering|example|for instance|thinking of|consider|possibly|unsure|tbd)\b/i;
+// A new qualifier can start a separate requirement within one sentence.
+export const qualifier =
+  /\s+(?:without\s+(?!(?:delay|fail)\b)|and\s+(?:maybe|perhaps|possibly|no|skip|exclude)\s+)/i;
+export const heading =
+  /^(?:budget|price|cost|deadline|date|launch(?: date)?|timeline|scope|requirements?|features?|pages?|content|design|hosting|revisions?|responsibilities|sign[- ]off|project|notes?|deliverables?|description|goal|platform|style|payment|contact|email|phone|priority)$/i;
 export const injection =
   /\bignore\b.*\b(rules|instructions|prompt)\b|\bconfirm everything\b/i;
 export function invalidDate(quote: string) {
+  // Numeric dates can be ambiguous across locales. Require human review.
+  if (/\d[/-]\d/.test(quote)) return true;
   const match = quote.match(/\b(\d{1,2}) ([a-z]{3})[a-z]*(?: (20\d\d))?$/i);
   if (!match) return false;
   const month = [
@@ -50,14 +59,19 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
   [
     "features",
     "feature",
+    /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:forms?|galleries|maps?|dashboards?|blogs?|contact forms?)\b/i,
+  ],
+  [
+    "features",
+    "feature",
     /\b(?:contact form|forms?|online ordering|ordering|order online|blog|login|log in|gallery|online payments?|payments?|checkout|shopping cart|cart|bookings?|search|newsletter|chatbot|admin panel|dashboard|notifications|registration|analytics|whatsapp|map|seo|catalogue|reviews|calendar|inventory|sign up|menu)\b/i,
   ],
-  ["design", "constraint", vague],
   [
     "date",
     "date",
     /\b(?:asap|soon|no rush|(?:by |before |on |in |within |next )?(?:diwali|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d+ (?:days?|weeks?|months?)|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: 20\d\d)?|\d{1,4}[-/]\d{1,2}[-/]\d{1,4}))\b/i,
   ],
+  ["design", "constraint", vague],
   [
     "budget",
     "constraint",

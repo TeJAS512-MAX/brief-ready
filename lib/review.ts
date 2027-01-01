@@ -1,13 +1,15 @@
 import type { Point } from "./schema";
 import type { Gap } from "./coverage";
+import { heading } from "./rules";
 const speaker =
   /^(?:\[?[\d,/: .-]+(?:am|pm)?\]?\s*[-–]?\s*)?([^:\n]{1,36}):\s+(.+)$/i;
 function lines(text: string) {
   let name = "";
   return text.split(/\r?\n/).map((line) => {
     const m = line.match(speaker);
-    if (m) name = m[1].trim();
-    return { name, text: m?.[2] ?? line };
+    if (!m || heading.test(m[1].trim())) return { name, text: line };
+    name = m[1].trim();
+    return { name, text: m[2] };
   });
 }
 export function speakers(text: string) {

@@ -12,12 +12,16 @@ import {
   topicFor,
   decisions,
   normalized,
+  background,
+  qualifier,
 } from "./rules";
 export function context(text: string, start: number) {
   const left = text.slice(0, start).split(split).at(-1) ?? "";
   const right = text.slice(start).split(split);
-  const clause = left + right[0];
+  const full = left + right[0];
+  const clause = left + right[0].split(qualifier)[0];
   return {
+    full,
     clause: clause + (text[start + right[0].length] === "?" ? "?" : ""),
     next: right.slice(1).find((s) => s.trim()) ?? "",
   };
@@ -56,8 +60,8 @@ export function verify(
         (/[\p{L}\d]/u.test(q.at(-1)!) && /[\p{L}\d]/u.test(text[end] ?? ""))
       )
         continue;
-      const { clause, next } = context(text, start);
-      if (injection.test(clause)) continue;
+      const { clause, next, full } = context(text, start);
+      if (injection.test(full)) continue;
       const topic = topicFor(s),
         reasons: string[] = [];
       const excluded = negative.test(clause);
@@ -71,11 +75,14 @@ export function verify(
       )
         reasons.push("Check the budget range");
       if (excluded) reasons.push("Negation in this clause");
-      if (hedge.test(clause)) reasons.push("Conditional wording");
+      const wording = clause.replace(/\b\d{1,2}\s+May\b/gi, "date");
+      if (hedge.test(wording)) reasons.push("Conditional wording");
+      if (background.test(full))
+        reasons.push("Check whether this is a request or an example");
       if (vague.test(q)) reasons.push("Vague wording");
       if (foreign) reasons.push("Needs translation");
       const changed =
-        takeback.test(clause) ||
+        takeback.test(full) ||
         takeback.test(next) ||
         /^\s*(?:do not|don['’]t|never)\s+(?:include|add|build)\s+(?:that|it)\b/i.test(
           next,

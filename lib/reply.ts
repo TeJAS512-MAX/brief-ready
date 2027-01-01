@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { point, type Point } from "./schema";
 import { extract, reconcile } from "./verify";
-import { hedge, negative, vague, normalized } from "./rules";
+import { hedge, negative, vague, normalized, takeback } from "./rules";
 const list = z.object({
   code: z.string(),
   questions: z.array(
@@ -71,12 +71,38 @@ export function reply(
         skipped.push(raw);
         continue;
       }
+      const prefix =
+        text
+          .slice(0, start)
+          .split(/[.!?;\n]/)
+          .at(-1) ?? "";
+      const conditional = hedge.test(prefix) || negative.test(prefix);
       const extra = extract(raw, [], sourceId).map((p) => ({
         ...p,
+        ...(conditional && p.status === "confirmed"
+          ? {
+              status: "unclear" as const,
+              reasons: ["Check preceding condition"],
+            }
+          : {}),
         id: sourceId + "-" + (start + p.start),
         start: start + p.start,
         end: start + p.end,
       }));
+      if (
+        !extra.length &&
+        takeback.test(raw) &&
+        /\b(it|that|everything|all)\b/i.test(raw)
+      ) {
+        for (const point of points) {
+          if (point.status !== "confirmed") continue;
+          point.status = "unclear";
+          point.checked = false;
+          point.reasons = ["Possible change of mind"];
+          point.history = [...point.history, raw];
+          used++;
+        }
+      }
       if (!extra.length) skipped.push(raw);
       points.push(...extra);
       used += extra.length;
@@ -144,6 +170,7 @@ export function reply(
         : choice
       : a;
     const conflict =
+      p.reportedByUser ||
       p.reasons.includes("Conflicting messages") ||
       (!!p.value && normalized(p.value) !== normalized(value));
     p.evidence = [
