@@ -5,5 +5,5 @@ import Home from "../app/page";
 
 test("the home page renders the BriefReady heading", () => {
   const markup = renderToStaticMarkup(createElement(Home));
-  expect(markup).toMatch(/<h1[^>]*>BriefReady<\/h1>/);
+  expect(markup).toMatch(/<h1[^>]*>.*?BriefReady<\/h1>/);
 });

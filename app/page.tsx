@@ -1,7 +1,384 @@
+"use client";
+import { useState } from "react";
+import { bakery } from "../lib/rules";
+import { redact } from "../lib/redact";
+import { extract, missing } from "../lib/verify";
+import { output, type Point } from "../lib/schema";
+import { brief } from "../lib/brief";
+import { ask } from "../lib/questions";
+type Source = { id: string; text: string };
+const labels = ["all", "confirmed", "unclear", "excluded"];
+const sample = { id: "request", text: bakery };
+async function analyze(text: string, id: string, useAI: boolean) {
+  const masked = redact(text);
+  if (useAI && masked.text.length <= 4000)
+    try {
+      const r = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: masked.text }),
+        signal: AbortSignal.timeout(16000),
+      });
+      const data = await r.json();
+      if (r.ok && !data.partial) {
+        const { points } = output.parse({ points: data.points });
+        return {
+          points: extract(
+            text,
+            points
+              .filter((p) => !p.quote.includes("["))
+              .map((p) => ({ ...p, quote: masked.restore(p.quote) })),
+            id,
+          ),
+          partial: false,
+        };
+      }
+    } catch {}
+  return { points: extract(text, [], id), partial: true };
+}
 export default function Home() {
+  const [sources, setSources] = useState<Source[]>([sample]);
+  const [points, setPoints] = useState(() => extract(bakery));
+  const [input, setInput] = useState<string | null>(null);
+  const [ai, setAi] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState("Saved sample");
+  const [filter, setFilter] = useState("all");
+  const [focus, setFocus] = useState("");
+  const [notice, setNotice] = useState("");
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const result = brief(points);
+  const questions = ask(points);
+  const gaps = missing(points);
+  function change(next: Point[]) {
+    setPoints(next);
+    setEdits({});
+    setFilter("all");
+  }
+  function update(id: string, patch: Partial<Point>) {
+    change(
+      points.map((p) => (p.id === id ? { ...p, checked: false, ...patch } : p)),
+    );
+  }
+  async function run() {
+    if (!input?.trim() || input.length > 4000) return;
+    setBusy(true);
+    const data = await analyze(input, "request", ai);
+    setSources([{ id: "request", text: input }]);
+    change(data.points);
+    setMode(
+      data.partial ? "Partial · Local rules" : "Gemini + verified quotes",
+    );
+    setInput(null);
+    setFocus("");
+    setBusy(false);
+    setNotice("");
+  }
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice("Copied to clipboard");
+    } catch {
+      setNotice("Clipboard blocked. Select the text and copy it manually.");
+    }
+  }
+  function jump(id: string, target: string) {
+    setFilter("all");
+    setFocus(id);
+    requestAnimationFrame(() =>
+      document
+        .getElementById(target + id)
+        ?.scrollIntoView({ block: "nearest" }),
+    );
+  }
+  function highlights(s: Source) {
+    let at = 0;
+    const nodes: React.ReactNode[] = [];
+    for (const p of points
+      .filter((p) => p.sourceId === s.id && p.start >= 0)
+      .sort((a, b) => a.start - b.start)) {
+      if (p.start < at) continue;
+      nodes.push(
+        s.text.slice(at, p.start),
+        <button
+          key={p.id}
+          id={"quote" + p.id}
+          title={p.status}
+          className={"mark " + p.status + (focus === p.id ? " active" : "")}
+          onClick={() => jump(p.id, "card")}
+        >
+          {p.quote}
+        </button>,
+      );
+      at = p.end;
+    }
+    return [...nodes, s.text.slice(at)];
+  }
+  const checked = points.filter(
+    (p) => p.checked && p.status === "confirmed",
+  ).length;
+  const total = points.filter((p) => p.status === "confirmed").length;
   return (
-    <main className="grid min-h-dvh place-items-center bg-stone-50 text-emerald-900">
-      <h1 className="text-3xl font-semibold tracking-tight">BriefReady</h1>
-    </main>
+    <>
+      <header>
+        <div className="wrap bar">
+          <h1>
+            <img src="/logo.svg" width="34" height="34" alt="" />
+            BriefReady
+          </h1>
+          <nav>
+            <a href="#review">Review</a>
+            <a href="#questions">Questions</a>
+            <a href="#brief">Brief</a>
+          </nav>
+          <button className="primary" onClick={() => setInput("")}>
+            ＋ New request
+          </button>
+        </div>
+      </header>
+      <main className="wrap" id="review">
+        {input !== null ? (
+          <section className="compose">
+            <h2>What did your client say?</h2>
+            <p>
+              Remove names, passwords and private details before pasting.
+              Analysing replaces this review.
+            </p>
+            <textarea
+              aria-label="Client request"
+              autoFocus
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="We need a website for…"
+              disabled={busy}
+            />
+            <div className="row">
+              <button onClick={() => setInput(bakery)} disabled={busy}>
+                Use bakery example
+              </button>
+              <span>{input.length} / 4000</span>
+            </div>
+            <label>
+              <input
+                type="checkbox"
+                checked={ai}
+                onChange={(e) => setAi(e.target.checked)}
+                disabled={busy}
+              />{" "}
+              Include Gemini suggestions
+            </label>
+            {ai && (
+              <>
+                <p>
+                  Google may review this filtered text. Check it before sending.
+                </p>
+                <pre>{redact(input).text}</pre>
+              </>
+            )}
+            <div className="actions">
+              <button disabled={busy} onClick={() => setInput(null)}>
+                Cancel
+              </button>
+              <button
+                className="primary"
+                disabled={busy || !input.trim() || input.length > 4000}
+                onClick={run}
+              >
+                {busy ? "Analysing…" : "Analyse request"}
+              </button>
+            </div>
+          </section>
+        ) : null}
+        <div className="hero">
+          {sources[0]?.text === bakery && (
+            <img src="/bakery.svg" width="170" height="106" alt="" />
+          )}
+          <div className="grow">
+            <div className="kicker">{mode}</div>
+            <h2>
+              {sources[0]?.text === bakery
+                ? "Bakery website"
+                : "Client request"}
+            </h2>
+            <p>Check the highlighted words before you quote.</p>
+          </div>
+          <a className="primary" href="#brief">
+            View brief ↓
+          </a>
+        </div>
+        <div className="columns">
+          <div className="stack">
+            <section>
+              <div className="row">
+                <h2>What the client said</h2>
+                <button onClick={() => setInput(sources[0].text)}>Edit</button>
+              </div>
+              {sources.map((s) => (
+                <div key={s.id} className="quote">
+                  {highlights(s)}
+                </div>
+              ))}
+              <div className="legend">
+                <span className="confirmed">Confirmed</span>
+                <span className="unclear">Unclear</span>
+                <span className="excluded">Excluded</span>
+              </div>
+            </section>
+            <section id="questions">
+              <div className="row">
+                <h2>Ask the client</h2>
+                <button
+                  onClick={() => copy(questions.map((q) => q.line).join("\n"))}
+                  disabled={!questions.length}
+                >
+                  Copy questions
+                </button>
+              </div>
+              {questions.map((q) => (
+                <p className="question" key={q.id}>
+                  {q.line}
+                </p>
+              ))}
+              {!questions.length && <p>No open questions.</p>}
+            </section>
+          </div>
+          <div className="stack">
+            <section>
+              <div className="row">
+                <h2>Scope review</h2>
+                <small>
+                  {checked} of {total} checked
+                </small>
+              </div>
+              <div className="filters">
+                {labels.map((l) => {
+                  const count = points.filter(
+                    (p) => l === "all" || p.status === l,
+                  ).length;
+                  return (
+                    count > 0 && (
+                      <button
+                        key={l}
+                        aria-pressed={filter === l}
+                        onClick={() => setFilter(l)}
+                      >
+                        {l} · {count}
+                      </button>
+                    )
+                  );
+                })}
+              </div>
+              {!points.length && <p>No project details found.</p>}
+              {points
+                .filter((p) => filter === "all" || filter === p.status)
+                .map((p) => (
+                  <article
+                    key={p.id}
+                    id={"card" + p.id}
+                    className={focus === p.id ? "active" : ""}
+                  >
+                    <button
+                      className={"badge " + p.status}
+                      onClick={() => jump(p.id, "quote")}
+                    >
+                      {p.status}
+                    </button>
+                    <div className="grow">
+                      <strong>{p.topic}</strong>
+                      <button
+                        className="evidence"
+                        onClick={() => jump(p.id, "quote")}
+                      >
+                        “{p.quote}”
+                      </button>
+                      {p.reasons.length > 0 && (
+                        <small>{p.reasons.join(" · ")}</small>
+                      )}
+                    </div>
+                    {p.status === "confirmed" && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={p.checked}
+                          aria-label={"Checked " + p.quote}
+                          onChange={(e) =>
+                            setPoints(
+                              points.map((x) =>
+                                x.id === p.id
+                                  ? { ...x, checked: e.target.checked }
+                                  : x,
+                              ),
+                            )
+                          }
+                        />{" "}
+                        Checked
+                      </label>
+                    )}
+                  </article>
+                ))}
+            </section>
+            {!!points.length && (
+              <section>
+                <h2>Missing decisions · {gaps.length}</h2>
+                <div className="filters">
+                  {gaps.map((g) => (
+                    <span className="pill" key={g}>
+                      {g}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
+        <section id="brief">
+          <div className="row">
+            <h2>Project brief</h2>
+            <span className="pill">
+              {Object.keys(edits).length ? "Draft, not checked" : result.label}
+            </span>
+          </div>
+          <p>Edits are yours. Updating scope regenerates both documents.</p>
+          <div className="columns">
+            {(["body", "checklist"] as const).map((k) => {
+              const name = k === "body" ? "brief" : "checklist",
+                value = edits[k] ?? result[k];
+              return (
+                <div key={k}>
+                  <textarea
+                    aria-label={name}
+                    value={value}
+                    onChange={(e) =>
+                      setEdits({ ...edits, [k]: e.target.value })
+                    }
+                  />
+                  <button
+                    disabled={!value}
+                    onClick={() =>
+                      copy(
+                        (edits[k] !== undefined
+                          ? "Draft, not checked · Your edits"
+                          : result.label) +
+                          "\n" +
+                          value,
+                      )
+                    }
+                  >
+                    Copy {name}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        <footer>
+          Review each line before sharing. BriefReady never sends messages for
+          you.
+        </footer>
+        <div role="status" onClick={() => setNotice("")}>
+          {notice}
+        </div>
+      </main>
+    </>
   );
 }

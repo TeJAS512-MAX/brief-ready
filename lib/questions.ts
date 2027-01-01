@@ -1,0 +1,84 @@
+import type { Point } from "./schema";
+import { missing } from "./verify";
+const prompts: Record<string, string> = {
+  budget: "What budget and currency should I plan around?",
+  date: "What’s the latest launch date you can accept?",
+  design: "Which look feels closer to what you have in mind?",
+  content: "Who will supply the text and photos?",
+  hosting: "Who will arrange the domain and hosting?",
+  responsibilities: "Who will maintain this after launch?",
+  revisions: "How many rounds of changes should I include?",
+  "definition of done":
+    "Who approves the final version, and what must work before sign-off?",
+  pages: "Which pages or screens do you need?",
+  features: "What should people be able to do?",
+  project: "What are we building and for whom?",
+};
+export function ask(points: Point[]) {
+  const open = points
+    .filter((p) => p.status === "unclear")
+    .map((p) => ({
+      topic: p.topic,
+      id: p.id,
+      quote: p.quote,
+      conflict: p.reasons.includes("Conflicting messages"),
+    }));
+  const gaps = points.length
+    ? missing(points).map((topic) => ({
+        topic,
+        id: "missing-" + topic,
+        quote: "",
+        conflict: false,
+      }))
+    : [];
+  function rank(t: string) {
+    if (t === "features") return -1;
+    return [
+      "features",
+      "pages",
+      "project",
+      "design",
+      "budget",
+      "revisions",
+    ].includes(t)
+      ? 0
+      : t === "date"
+        ? 1
+        : t === "definition of done"
+          ? 2
+          : 3;
+  }
+  return [...open, ...gaps]
+    .sort(
+      (a, b) =>
+        Number(b.conflict) - Number(a.conflict) ||
+        Number(!a.quote) - Number(!b.quote) ||
+        rank(a.topic) - rank(b.topic),
+    )
+    .map(({ topic, id, quote, conflict }, i) => {
+      const options = conflict
+        ? []
+        : topic === "design"
+          ? ["Warm and traditional", "Clean and minimal"]
+          : topic === "features" && quote
+            ? ["Include now", "Later", "Not needed"]
+            : [];
+      const prompt = conflict
+        ? "Which " + topic + " should I use? Please clarify “" + quote + "”."
+        : topic === "features" && quote
+          ? "When should we include “" + quote + "”?"
+          : (prompts[topic] ?? "Could you clarify “" + quote + "”?");
+      return {
+        id,
+        topic,
+        options,
+        line:
+          i +
+          1 +
+          ". " +
+          prompt +
+          options.map((s, j) => "  " + "ABC"[j] + ") " + s).join(""),
+      };
+    })
+    .slice(0, 5);
+}
