@@ -1,4 +1,5 @@
 "use client";
+import { coverage, type Gap } from "../lib/coverage";
 import PromisePanel from "./PromisePanel";
 import { useState } from "react";
 import { bakery } from "../lib/rules";
@@ -51,6 +52,27 @@ export default function Home() {
   const result = brief(points);
   const questions = ask(points);
   const gaps = missing(points);
+  const [ignored, setIgnored] = useState<string[]>([]);
+  const [selected, selectGap] = useState<Gap | null>(null);
+  const uncovered = sources.flatMap((s) =>
+    coverage(s.text, s.id, points, ignored),
+  );
+  function addGap(g: Gap) {
+    change([
+      ...points,
+      {
+        ...g,
+        topic: "features",
+        category: "feature",
+        reportedByUser: true,
+        checked: false,
+        status: "unclear",
+        reasons: ["Added by you"],
+        history: [],
+      },
+    ]);
+    selectGap(null);
+  }
   function change(next: Point[]) {
     setPoints(next);
     setEdits({});
@@ -65,6 +87,8 @@ export default function Home() {
     if (!input?.trim() || input.length > 4000) return;
     setBusy(true);
     const data = await analyze(input, "request", ai);
+    setIgnored([]);
+    selectGap(null);
     setSources([{ id: "request", text: input }]);
     change(data.points);
     setMode(
@@ -95,16 +119,31 @@ export default function Home() {
   function highlights(s: Source) {
     let at = 0;
     const nodes: React.ReactNode[] = [];
-    for (const p of points
+    for (const p of [...points, ...uncovered]
       .filter((p) => p.sourceId === s.id && p.start >= 0)
       .sort((a, b) => a.start - b.start)) {
       if (p.start < at) continue;
+      if (!("status" in p)) {
+        nodes.push(
+          s.text.slice(at, p.start),
+          <button
+            type="button"
+            key={p.id}
+            className="mark uncovered"
+            onClick={() => selectGap(p)}
+          >
+            {p.quote}
+          </button>,
+        );
+        at = p.end;
+        continue;
+      }
       nodes.push(
         s.text.slice(at, p.start),
         <button
           key={p.id}
           id={"quote" + p.id}
-          title={p.status}
+          title={String(p.status)}
           className={"mark " + p.status + (focus === p.id ? " active" : "")}
           onClick={() => jump(p.id, "card")}
         >
@@ -225,6 +264,29 @@ export default function Home() {
                 <span className="unclear">Unclear</span>
                 <span className="excluded">Excluded</span>
               </div>
+              <hr className="my-4 border-stone-200" />
+              <strong>Coverage Check · {uncovered.length} uncovered</strong>
+              {uncovered.length > 0 && (
+                <p>Select underlined words to review them.</p>
+              )}
+              {selected && (
+                <div>
+                  <p>“{selected.quote}”</p>
+                  <div className="row">
+                    <button onClick={() => addGap(selected)}>
+                      Add a point
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIgnored([...ignored, selected.id]);
+                        selectGap(null);
+                      }}
+                    >
+                      Not a requirement
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
             <section id="questions">
               <div className="row">
@@ -286,7 +348,25 @@ export default function Home() {
                       {p.status}
                     </button>
                     <div className="grow">
-                      <strong>{p.topic}</strong>
+                      <strong>
+                        {p.topic}
+                        {p.reportedByUser ? " · Your note" : ""}
+                      </strong>
+                      {p.reportedByUser && (
+                        <select
+                          aria-label={"Your decision for " + p.quote}
+                          value={p.status}
+                          onChange={(e) =>
+                            update(p.id, {
+                              status: e.target.value as Point["status"],
+                            })
+                          }
+                        >
+                          <option value="unclear">Unclear</option>
+                          <option value="confirmed">Confirmed by you</option>
+                          <option value="excluded">Excluded</option>
+                        </select>
+                      )}
                       <button
                         className="evidence"
                         onClick={() => jump(p.id, "quote")}

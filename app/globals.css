@@ -427,3 +427,8 @@ footer {
     grid-column: 1/3;
   }
 }
+.uncovered {
+  border-bottom: 2px dashed #b05429;
+  background: #fff4e7;
+  color: #743516;
+}
