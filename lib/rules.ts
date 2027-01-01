@@ -16,6 +16,31 @@ export const broad =
 export const split = /[.!?;\n]|\bbut\b/i;
 export const injection =
   /\bignore\b.*\b(rules|instructions|prompt)\b|\bconfirm everything\b/i;
+export function invalidDate(quote: string) {
+  const match = quote.match(/\b(\d{1,2}) ([a-z]{3})[a-z]*(?: (20\d\d))?$/i);
+  if (!match) return false;
+  const month = [
+    "jan",
+    "feb",
+    "mar",
+    "apr",
+    "may",
+    "jun",
+    "jul",
+    "aug",
+    "sep",
+    "oct",
+    "nov",
+    "dec",
+  ].indexOf(match[2].toLowerCase());
+  if (month === -1) return false;
+  const day = Number(match[1]);
+  return (
+    day < 1 ||
+    day >
+      new Date(Date.UTC(Number(match[3] ?? 2000), month + 1, 0)).getUTCDate()
+  );
+}
 export const patterns: [string, Suggestion["category"], RegExp][] = [
   [
     "pages",

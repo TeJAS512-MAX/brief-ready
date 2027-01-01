@@ -9,12 +9,17 @@ export function coverage(
   ignored: string[],
 ) {
   const spans = points
+    .flatMap((p) => [p, ...(p.evidence ?? [])])
     .filter((p) => p.sourceId === sourceId)
     .sort((a, b) => a.start - b.start);
   let pos = 0;
   const gaps: Gap[] = [];
   for (const span of [...spans, { start: text.length, end: text.length }]) {
-    const part = text.slice(pos, span.start);
+    const part = text
+      .slice(pos, span.start)
+      .replace(/^Q[0-9A-Z]{2,}\b/i, (s) =>
+        sourceId.startsWith("reply-") ? " ".repeat(s.length) : s,
+      );
     for (const m of part.matchAll(/[^.!?;\n]+/gu)) {
       const quote = m[0].trim().replace(/^[, ]+|[, ]+$/g, "");
       if (!quote.match(/[\p{L}\p{N}]+/gu)?.some((word) => !filler.test(word)))

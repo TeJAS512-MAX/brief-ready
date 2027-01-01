@@ -43,7 +43,11 @@ export function sentences(text: string, sourceId: string): Gap[] {
 export function unsure(points: Point[], s: Gap): Point[] {
   let matched = false;
   const next = points.map((p) => {
-    if (p.sourceId !== s.sourceId || p.end <= s.start || p.start >= s.end)
+    if (
+      ![p, ...(p.evidence ?? [])].some(
+        (e) => e.sourceId === s.sourceId && e.end > s.start && e.start < s.end,
+      )
+    )
       return p;
     matched = true;
     return {

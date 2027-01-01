@@ -29,6 +29,9 @@ export const point = suggestion.extend({
   reportedByUser: z.boolean(),
   topic: z.string(),
   history: z.array(z.string()),
+  evidence: z
+    .array(z.object({ sourceId: z.string(), start: z.int(), end: z.int() }))
+    .optional(),
   value: z.string().optional(),
 });
 export type Point = z.infer<typeof point>;

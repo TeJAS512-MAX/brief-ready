@@ -1,6 +1,8 @@
+import { redact } from "./redact";
 import type { Point, Suggestion } from "./schema";
 import {
   patterns,
+  invalidDate,
   split,
   hedge,
   vague,
@@ -17,7 +19,7 @@ export function context(text: string, start: number) {
   const clause = left + right[0];
   return {
     clause: clause + (text[start + right[0].length] === "?" ? "?" : ""),
-    next: right[1] ?? "",
+    next: right.slice(1).find((s) => s.trim()) ?? "",
   };
 }
 export function verify(
@@ -25,11 +27,15 @@ export function verify(
   suggestions: Suggestion[],
   sourceId = "request",
 ): Point[] {
+  const contacts = redact(text).ranges;
   const points: Point[] = [];
+  const scanned = new Set<string>();
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
   const foreign = (text.match(/\p{Script=Latin}/gu)?.length ?? 0) * 2 < letters;
   for (const s of suggestions) {
     const q = s.quote;
+    if (scanned.has(q)) continue;
+    scanned.add(q);
     if (
       !q.trim() ||
       split.test(q) ||
@@ -43,6 +49,7 @@ export function verify(
       start = text.indexOf(q, start + q.length)
     ) {
       const end = start + q.length;
+      if (contacts.some((c) => c.start < end && start < c.end)) continue;
       if (points.some((p) => p.start < end && p.end > start)) continue;
       if (
         (/[\p{L}\d]/u.test(q[0]) && /[\p{L}\d]/u.test(text[start - 1] ?? "")) ||
@@ -54,11 +61,27 @@ export function verify(
       const topic = topicFor(s),
         reasons: string[] = [];
       const excluded = negative.test(clause);
+      if (topic === "date" && invalidDate(q))
+        reasons.push("Check the calendar date");
+      if (
+        topic === "budget" &&
+        /(?:[-–—]|\bto\b)\s*[$₹£€]?\d|\b(?:up to|under|maximum|minimum|at least|less than|more than)\b/i.test(
+          clause,
+        )
+      )
+        reasons.push("Check the budget range");
       if (excluded) reasons.push("Negation in this clause");
       if (hedge.test(clause)) reasons.push("Conditional wording");
       if (vague.test(q)) reasons.push("Vague wording");
       if (foreign) reasons.push("Needs translation");
-      const changed = takeback.test(clause) || takeback.test(next);
+      const changed =
+        takeback.test(clause) ||
+        takeback.test(next) ||
+        /^\s*(?:do not|don['’]t|never)\s+(?:include|add|build)\s+(?:that|it)\b/i.test(
+          next,
+        );
+      if (topic === "budget" && /^\.\d/.test(text.slice(end)))
+        reasons.push("Check decimal amount");
       if (changed) reasons.push("Possible change of mind");
       if (
         [
@@ -103,7 +126,10 @@ export function reconcile(points: Point[]) {
         normalized(p.value ?? p.quote) !== normalized(q.value ?? q.quote);
       if (
         (["date", "budget", "revisions"].includes(p.topic) && different) ||
-        (!different && (p.status === "excluded") !== (q.status === "excluded"))
+        (!different &&
+          ((p.status === "excluded") !== (q.status === "excluded") ||
+            p.reasons.includes("Possible change of mind") ||
+            q.reasons.includes("Possible change of mind")))
       ) {
         conflicts.add(p.id);
         conflicts.add(q.id);
@@ -132,9 +158,16 @@ export function extract(
     })),
   );
   local.sort((a, b) => b.quote.length - a.quote.length);
-  return reconcile(verify(text, [...local, ...suggestions], sourceId)).sort(
-    (a, b) => a.start - b.start,
+  const known = verify(text, local, sourceId);
+  const proposed = verify(text, suggestions, sourceId).filter(
+    (s) => !known.some((p) => p.start < s.end && s.start < p.end),
   );
+  for (const p of proposed)
+    if (p.status === "confirmed") {
+      p.status = "unclear";
+      p.reasons.push("Model suggestion · check meaning");
+    }
+  return reconcile([...known, ...proposed]).sort((a, b) => a.start - b.start);
 }
 export function missing(points: Point[]) {
   return decisions.filter(

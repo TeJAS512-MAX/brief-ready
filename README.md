@@ -1,9 +1,53 @@
 # BriefReady
 
-The Next.js rebuild starts at the project root. The previous demo and its instructions are in [legacy](legacy/README.md).
+[Open the public demo](https://briefready-workspace-three.vercel.app) · [Build specification](AGENTS.md) · [Requirements review and limits](REVIEW.md)
 
-Use Node.js 24 and npm. From this folder run `npm ci` and `npm run dev`, then open [localhost on port 3000](http://127.0.0.1:3000). No API key is needed for setup.
+BriefReady turns an English website or app request into a reviewable scope, questions and checklist. The original words stay visible beside the proposed decisions. The app does not send a message to the client.
 
-Run `npm test`, `npm run typecheck` and `npm run build` before committing. Use `npm start` to serve the production build. Playwright is configured for browser tests under `tests/*.spec.ts`.
+## Run locally
 
-See [AGENTS.md](AGENTS.md) for the build specification. Keep real credentials in server-side environment variables or an ignored `.env.local` file.
+Use Node.js 24 with npm. From the project root run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [localhost on port 3000](http://127.0.0.1:3000). No key is needed to use local rules. The previous JavaScript prototype is archived under legacy and excluded from deployment. The Next.js app uses strict TypeScript, Tailwind, Zod and the official Google Gen AI SDK.
+
+For Gemini suggestions, copy .env.example to .env.local, set GEMINI_API_KEY privately and keep GEMINI_MODEL at gemini-flash-lite-latest or choose a compatible Flash model. Restart the server. On Vercel use the Next.js framework preset and server-side Production environment variables, then redeploy. Never expose keys through NEXT_PUBLIC variables. Set a provider-side quota in Google Cloud before enabling public AI traffic.
+
+## Two-minute demo
+
+1. Open the labelled bakery sample. Compare the menu page and contact form with the conditional ordering and date. Try Quick view and the sentence-level Not sure control.
+2. Before changing the sample, run Promise Check. Expect menu page backed, ordering and Diwali hardened, ₹15,000 added by you and contact form left out. Use the match menus to correct a pairing.
+3. Copy the numbered questions. Reload, then paste `1B, 2A, 3 = 25 Oct, also add a gallery` in Client reply. Check the history and generate the next questions when needed.
+4. Review and tick confirmed points. Copy the editable brief and checklist. Changes to scope regenerate the text. Save any edits you want to keep before changing the scope.
+5. Try a new request with “Add a menu page and make it work in Kannada”. Review the underlined phrase. Add a point or mark it as not a requirement. Delete my data returns the workspace to the sample.
+
+## Verification and privacy
+
+The browser masks common emails, UPI IDs and phone numbers. Remove names and passwords yourself. Only opt into Gemini after checking the preview. The server validates the request, applies limits of eight calls per visitor per minute and 100 per day per instance, and validates the model response. Missing credentials, malformed responses, quota and service failures leave local analysis available with a Partial label.
+
+The verifier finds the exact quote in the source, checks surrounding clauses and records reasons and offsets. Rules assign statuses, and only reviewers set ticks. Unrecognised model-only findings wait for review. Brief and checklist templates use the decisions, not generated prose. Common assumptions and remaining failure cases are listed in [REVIEW.md](REVIEW.md).
+
+Requests, questions, applied replies, edits and decisions are stored in this browser. Use Delete my data on shared machines. No login or database is needed.
+
+## Checks
+
+```sh
+npm test
+npm run typecheck
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+The end-to-end test starts the production build. To use an installed Chrome instead of downloading Chromium, set PLAYWRIGHT_CHANNEL to chrome. For a normal production start use npm start after building.
+
+The final local run passed 68 Vitest tests across nine files, strict type checking, the Next.js production build and one Playwright journey in Chrome. The journey includes speaker selection, five promise labels, reload, reply history, coverage, data deletion and width checks at 320, 390, 768 and 1280 pixels. Separate local live checks exercised Gemini extraction and pairing with the bakery fixture. No live key is required for automated tests.
+
+## AI assistance and assets
+
+OpenAI Codex assisted with implementation, design, testing, debugging and documentation. Google Gemini is the optional runtime extraction and pairing model. The current Next.js app does not use OpenAI at runtime. Manrope and Fraunces font licences are included under public/fonts.
+

@@ -22,6 +22,7 @@ export function ask(points: Point[]) {
       id: p.id,
       quote: p.quote,
       conflict: p.reasons.includes("Conflicting messages"),
+      flagged: p.reasons.includes("Marked not sure"),
     }));
   const gaps = points.length
     ? missing(points).map((topic) => ({
@@ -29,6 +30,7 @@ export function ask(points: Point[]) {
         id: "missing-" + topic,
         quote: "",
         conflict: false,
+        flagged: false,
       }))
     : [];
   function rank(t: string) {
@@ -51,11 +53,12 @@ export function ask(points: Point[]) {
   return [...open, ...gaps]
     .sort(
       (a, b) =>
+        Number(b.flagged) - Number(a.flagged) ||
         Number(b.conflict) - Number(a.conflict) ||
         Number(!a.quote) - Number(!b.quote) ||
         rank(a.topic) - rank(b.topic),
     )
-    .map(({ topic, id, quote, conflict }, i) => {
+    .map(({ topic, id, quote, conflict, flagged }, i) => {
       const options = conflict
         ? []
         : topic === "design"
@@ -63,11 +66,13 @@ export function ask(points: Point[]) {
           : topic === "features" && quote
             ? ["Include now", "Later", "Not needed"]
             : [];
-      const prompt = conflict
-        ? "Which " + topic + " should I use? Please clarify “" + quote + "”."
-        : topic === "features" && quote
-          ? "When should we include “" + quote + "”?"
-          : (prompts[topic] ?? "Could you clarify “" + quote + "”?");
+      const prompt = flagged
+        ? "Can you clarify “" + quote + "”?"
+        : conflict
+          ? "Which " + topic + " should I use? Please clarify “" + quote + "”."
+          : topic === "features" && quote
+            ? "When should we include “" + quote + "”?"
+            : (prompts[topic] ?? "Could you clarify “" + quote + "”?");
       return {
         id,
         topic,

@@ -28,7 +28,12 @@ export function compare(
     .filter((p) => p.topic !== "project")
     .map((p) => ({ start: p.start, quote: p.quote }));
   for (const m of draft.matchAll(new RegExp(broad.source, "gi")))
-    claims.push({ start: m.index, quote: m[0] });
+    if (
+      !claims.some(
+        (c) => c.start <= m.index && m.index < c.start + c.quote.length,
+      )
+    )
+      claims.push({ start: m.index, quote: m[0] });
   for (const { draftQuote: q } of pairs) {
     if (
       !q?.trim() ||
@@ -58,8 +63,10 @@ export function compare(
     const corrected = Object.hasOwn(corrections, key);
     const match = eligible.find(
       (p) =>
-        normalized(p.quote) === normalized(quote) ||
-        normalized(p.value ?? "") === normalized(quote),
+        normalized(p.value ?? p.quote) === normalized(quote) ||
+        (p.topic === "features" &&
+          p.value === p.quote + " — Include now" &&
+          normalized(p.quote) === normalized(quote)),
     );
     const candidate = eligible.find((p) => p.id === proposed);
     const p = corrected

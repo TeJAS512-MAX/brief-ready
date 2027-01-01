@@ -57,3 +57,28 @@ test("keep length validation in Zod outside Gemini generation schema", async () 
     JSON.stringify(generate.mock.calls.at(-1)?.[0].config.responseJsonSchema),
   ).not.toMatch(/maxLength|maxItems/);
 });
+test("pairing accepts only existing draft phrases and reference IDs", async () => {
+  vi.stubEnv("GEMINI_API_KEY", "test");
+  const { POST: pair } = await import("../app/api/pair/route");
+  generate.mockResolvedValueOnce({
+    text: JSON.stringify({
+      pairs: [
+        { draftQuote: "blog", pointId: "p" },
+        { draftQuote: "fake", pointId: "p" },
+        { draftQuote: "blog", pointId: "wrong" },
+      ],
+    }),
+  });
+  const r = await pair(
+    new Request("http://localhost/api/pair", {
+      method: "POST",
+      body: JSON.stringify({
+        draft: "blog only",
+        points: [{ id: "p", quote: "blog" }],
+      }),
+    }),
+  );
+  expect((await r.json()).pairs).toEqual([
+    { draftQuote: "blog", pointId: "p" },
+  ]);
+});

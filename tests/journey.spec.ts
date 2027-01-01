@@ -13,6 +13,10 @@ test("from a client message through review, questions, promises and deletion", a
   await expect(
     page.getByRole("button", { name: "Analyse request" }),
   ).toBeDisabled();
+  await page.locator(".compose select").selectOption("Alex");
+  await click("Analyse request");
+  await expect(page.locator(".quote")).toHaveText("Need a blog");
+  await page.getByRole("button", { name: /New request/ }).click();
   await click("Use bakery example");
   await click("Analyse request");
   await expect(page.getByText(/Partial · Local/)).toBeVisible();
@@ -56,6 +60,17 @@ test("from a client message through review, questions, promises and deletion", a
       ),
     ).toBe(0);
   }
+  await page.getByRole("button", { name: /New request/ }).click();
+  await page
+    .getByLabel("Client request", { exact: true })
+    .fill("Add a menu page and make it work in Kannada");
+  await click("Analyse request");
+  await page.locator(".uncovered").click();
+  await click("Add a point");
+  await expect(page.locator(".uncovered")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/Your note/).first()).toBeVisible();
+  await expect(page.getByLabel("Draft reply", { exact: true })).toHaveValue("");
   await click("Delete my data");
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("briefready-v2")))

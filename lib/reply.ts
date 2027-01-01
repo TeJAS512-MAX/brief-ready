@@ -25,7 +25,16 @@ export const saved = z.object({
   ignored: z.array(z.string()),
 });
 export function round(questions: Round["questions"], n: number) {
-  return { questions, code: "Q" + (272 + n).toString(36).toUpperCase() };
+  let number = 0;
+  for (const char of JSON.stringify(questions))
+    number = (number * 31 + char.charCodeAt(0)) % 46656;
+  return {
+    questions,
+    code:
+      "Q" +
+      number.toString(36).padStart(3, "0").toUpperCase() +
+      (n ? n.toString(36).toUpperCase() : ""),
+  };
 }
 export function reply(
   original: Point[],
@@ -40,7 +49,18 @@ export function reply(
   if (code && code.toUpperCase() !== list.code)
     return { points, used, skipped: [code] };
   let offset = code ? text.indexOf(code) + code.length : 0;
-  for (const piece of text.slice(offset).split(/[,;](?!\d{3}\b)|\n/)) {
+  const chunks = text
+    .slice(offset)
+    .split(
+      /[,;](?!\d{3}\b|\s*(?:if|maybe|unless|possibly|perhaps|probably|later|depending|not sure|ideally)\b)|\n/i,
+    )
+    .flatMap((piece) => {
+      const m = piece.match(
+        /^\s*(\d+[a-c])\s+((?:also |and |add |please |\d+[a-c]\b).*)$/i,
+      );
+      return m ? [m[1], m[2]] : [piece];
+    });
+  for (const piece of chunks) {
     const raw = piece.trim();
     if (!raw) continue;
     const start = text.indexOf(raw, offset);
@@ -126,15 +146,23 @@ export function reply(
     const conflict =
       p.reasons.includes("Conflicting messages") ||
       (!!p.value && normalized(p.value) !== normalized(value));
+    p.evidence = [
+      ...(p.evidence ?? []),
+      { sourceId, start, end: start + raw.length },
+    ];
     p.history = [...p.history, list.code + " · " + q.line + " → " + raw];
     p.checked = false;
     p.value = value;
     p.reasons = conflict ? ["Conflicting messages"] : [];
-    p.status = conflict
-      ? "unclear"
-      : choice === "Later" || choice === "Not needed"
-        ? "excluded"
-        : "confirmed";
+    const freeForm =
+      !choice && !["date", "budget", "revisions"].includes(q.topic);
+    if (freeForm && !conflict) p.reasons.push("Review written answer");
+    p.status =
+      conflict || freeForm
+        ? "unclear"
+        : choice === "Later" || choice === "Not needed"
+          ? "excluded"
+          : "confirmed";
     used++;
   }
   return { points: reconcile(points), used, skipped };

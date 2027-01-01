@@ -1,0 +1,34 @@
+# BriefReady review against AGENTS.md
+
+The review distinguishes a word being present, a rule proposing a status, a client giving an answer and a person checking the result. Checking a line means the reviewer read it. It does not establish acceptance of a contract.
+
+## What was checked and changed
+
+| Risk | Response and verification |
+| --- | --- |
+| A fabricated or overlong quotation becomes evidence | Only an exact contiguous match in one clause is eligible. Zod rejects extra status fields. Tests cover fabricated text, boundaries and take-backs across a newline. |
+| A plausible model suggestion is mistaken for agreement | Unrecognised model-only quotes start unclear. Contact spans and known instruction phrases are skipped. A manual decision is attributed to the user. |
+| A polite question, vague word or take-back becomes a commitment | Clause rules check surrounding language, both apostrophe styles and the following clause. The original remains available for comparison. |
+| A later answer supersedes an earlier date or price | Compare against the current value, preserve prior quotes and history, clear checks on changes, and reopen conflicting decisions. Decimal fragments and price ranges require review. |
+| An ambiguous answer closes a question | Exact options and recognised dates, prices or revision counts can settle points. Other written answers require review. Tests cover bare yes, invalid numbers, mixed prose, conditions, invalid dates and changed decisions. |
+| A numbered answer is assigned to another question | Copying freezes the list. Codes depend on the list and sequence. Users can choose earlier sets. Unknown codes are rejected. |
+| Unmatched words disappear | Show uncovered runs with exact offsets. Recorded reply spans are accounted for. The Kannada example and repeated offsets are tested. |
+| A manually added point or edited export looks client-authored | Label user decisions and stamp edited exports as drafts. Scope changes regenerate both outputs. Only confirmed tasks enter the checklist. |
+| A stale example appears in a different review | Remount the draft panel on project changes and restoration. The browser test reloads a non-bakery review and checks the empty draft. |
+| A model pairs two unrelated phrases | Only exact recognised matches auto-pair. Other suggestions require selection. Corrections are a reviewer decision. Changed amounts, negation, broad promises and absent quotes are covered by tests. |
+| A conversation includes the freelancer's own promises | Require speaker selection when multiple speaker prefixes are recognised. The browser test verifies exclusion of the other speaker. |
+| A key or raw contact is sent through the wrong channel | Server-only SDK. Mask common contact patterns before fetch and again on the server. The production upload excludes credentials, tests and the legacy project. No application logging of client messages. |
+| A provider failure appears to be complete analysis | Invalid output, network errors, missing credentials and quotas trigger Partial with local rules. The live SDK test uncovered a version mismatch and overly complex schema. Pin v1beta and enforce length constraints with Zod after generation. |
+
+## Remaining limitations and partial requirements
+
+- Natural language rules are English heuristics. A quote can refer to an existing product, an example or another project. Sarcasm, mixed languages, complex negatives, disjunctions and implicit conditions can mislead the rules. A take-back can affect a different subject. Compound clauses can contain several independent decisions. A confirmed feature does not specify its implementation.
+- Recognition relies on the word lists. Unfamiliar features, paraphrases, unusual dates, multiple currencies and number formats can be missed. Calendar validation covers selected formats. A mostly Latin request can contain a non-Latin fragment. Source text still needs review.
+- Missing decisions are a derived list and become points when answered. The five-question selection favours explicit uncertainties and conflicts over missing topics, then ranks blockers. The bakery ordering, style and date come first so the supplied reply example remains meaningful. Quick view uses the latest proposed questions.
+- Codes identify a question set, not a person. Similar projects can have identical questions. Verify pasted numbers, especially when no code is supplied. Free text is analysed locally and may require manual clarification. The client reply field expects the client's side only.
+- Promise Check is conservative about paraphrases. It omits generic project descriptions, user notes and unresolved preferences from the left-out list. A hedged draft against an open point is marked Still open. It checks recognised phrases, not the entire meaning. A human can still select a wrong pairing or tick an incorrect label.
+- Coverage ignores common fillers and uses contiguous uncovered phrases for readability. Covered text is evidence of a match only. Manually ignoring a phrase can hide a genuine requirement.
+- One workspace is stored as plain text in the browser. It does not synchronise across devices. Storage can be unavailable, cleared, modified or full. Unsubmitted drafts and pairing corrections are transient. Delete my data clears this app's saved workspace on this origin. It cannot recall copied text or prior provider requests.
+- Masking is pattern-based. Names, passwords, uncommon contact formats and identifiers can escape it. Inspect the preview before opting in. The public deployment requires a separately configured server key for live Gemini. No Google Cloud account-level quota was configured here. In-memory limits can reset or differ across server instances.
+- Keyboard controls, text labels, focus styling, colour contrast and narrow layouts were reviewed. A formal WCAG 2.2 AA audit, screen reader testing, broad device testing and independent client studies remain outstanding. Regression tests are not a measured accuracy benchmark.
+

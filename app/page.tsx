@@ -70,7 +70,8 @@ export default function Home() {
   const [epoch, setEpoch] = useState(0);
   const [warning, warn] = useState("");
   const latest = ask(points);
-  const current = sets.at(-1) ?? round(latest, 0);
+  const current =
+    sets.find((s) => s.code === pick) ?? sets.at(-1) ?? round(latest, 0);
   const questions = current.questions;
   const gaps = missing(points);
   const [ignored, setIgnored] = useState<string[]>([]);
@@ -114,6 +115,8 @@ export default function Home() {
     } catch {
       warn("Could not clear browser storage. Clear site data in your browser.");
     }
+    setClient("");
+    setQuick(false);
     setSources([sample]);
     change(extract(bakery));
     saveSet(false);
@@ -332,7 +335,13 @@ export default function Home() {
               </label>
             )}
             <div className="row">
-              <button onClick={() => setInput(bakery)} disabled={busy}>
+              <button
+                onClick={() => {
+                  setClient("");
+                  setInput(bakery);
+                }}
+                disabled={busy}
+              >
                 Use bakery example
               </button>
               <span>{input.length} / 4000</span>
@@ -412,10 +421,25 @@ export default function Home() {
             <section>
               <div className="row">
                 <h2>What the client said</h2>
-                <button onClick={() => setInput(sources[0].text)}>Edit</button>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setClient("");
+                    setAi(false);
+                    setInput(sources[0].text);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  Edit
+                </button>
               </div>
               {sources.map((s) => (
                 <div key={s.id} className="quote">
+                  {s.id !== "request" && (
+                    <small className="block font-bold">
+                      Client reply · {s.id.slice(6)}
+                    </small>
+                  )}
                   {highlights(s)}
                 </div>
               ))}
@@ -428,7 +452,15 @@ export default function Home() {
                       <p className="grow">{s.quote}</p>
                       <button
                         onClick={() => {
-                          change(unsure(points, s));
+                          const revised = unsure(points, s);
+                          change(revised);
+                          if (sets.length) {
+                            setSets([
+                              ...sets,
+                              round(ask(revised), sets.length),
+                            ]);
+                            setPick("");
+                          }
                           setNotice("Marked unclear. Review the new question.");
                           selectGap(null);
                         }}
@@ -582,13 +614,25 @@ export default function Home() {
                         {p.topic}
                         {p.reportedByUser ? " · Your note" : ""}
                       </strong>
-                      {p.reportedByUser && (
+                      <details className="decision">
+                        <summary aria-label={"Review status of " + p.quote}>
+                          Review
+                        </summary>
                         <select
                           aria-label={"Your decision for " + p.quote}
                           value={p.status}
                           onChange={(e) =>
                             update(p.id, {
                               status: e.target.value as Point["status"],
+                              reportedByUser: true,
+                              reasons: ["Status set by you"],
+                              history: [
+                                ...p.history,
+                                "You changed " +
+                                  p.status +
+                                  " to " +
+                                  e.target.value,
+                              ],
                             })
                           }
                         >
@@ -596,7 +640,7 @@ export default function Home() {
                           <option value="confirmed">Confirmed by you</option>
                           <option value="excluded">Excluded</option>
                         </select>
-                      )}
+                      </details>
                       <button
                         className="evidence"
                         onClick={() => jump(p.id, "quote")}
@@ -656,7 +700,9 @@ export default function Home() {
           <div className="row">
             <h2>Project brief</h2>
             <span className="pill">
-              {Object.keys(edits).length ? "Draft, not checked" : result.label}
+              {Object.keys(edits).length || uncovered.length
+                ? "Draft, not checked"
+                : result.label}
             </span>
           </div>
           <p>Edits are yours. Updating scope regenerates both documents.</p>
@@ -666,6 +712,7 @@ export default function Home() {
                 value = edits[k] ?? result[k];
               return (
                 <div key={k}>
+                  <strong>{name}</strong>
                   <textarea
                     aria-label={name}
                     value={value}
@@ -679,7 +726,9 @@ export default function Home() {
                       copy(
                         (edits[k] !== undefined
                           ? "Draft, not checked · Your edits"
-                          : result.label) +
+                          : uncovered.length
+                            ? "Draft, not checked"
+                            : result.label) +
                           "\n" +
                           value,
                       )
@@ -693,7 +742,7 @@ export default function Home() {
           </div>
         </section>
         <PromisePanel
-          key={epoch}
+          key={epoch + "-" + String(sources[0].text === bakery)}
           points={points}
           demo={sources[0].text === bakery}
         />

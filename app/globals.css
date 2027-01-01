@@ -465,3 +465,42 @@ nav a {
     min-width: 135px;
   }
 }
+article .grow > strong {
+  display: inline;
+}
+details.decision {
+  display: inline-block;
+  margin-left: 12px;
+}
+details.decision[open] {
+  display: block;
+  margin: 6px 0;
+}
+details.decision summary {
+  font-size: 12px;
+  min-height: 24px;
+}
+article small {
+  display: block;
+}
+.question {
+  line-height: 1.7;
+}
+@media (max-width: 650px) {
+  .hero .grow {
+    flex: 1 1 60%;
+  }
+  .hero button {
+    order: 2;
+    flex: 1;
+  }
+  .hero .primary {
+    flex: 1;
+  }
+  .hero img {
+    width: 92px;
+  }
+  .hero h2 {
+    font-size: 26px;
+  }
+}
