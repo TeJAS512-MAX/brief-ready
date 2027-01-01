@@ -1,0 +1,104 @@
+import { z } from "zod";
+import { text, type Point } from "./schema";
+import { extract, context } from "./verify";
+import { broad, hedge, negative, normalized, split } from "./rules";
+export const pair = z.strictObject({
+  draftQuote: text.nullable(),
+  pointId: z.string().max(100).nullable(),
+});
+export type Pair = z.infer<typeof pair>;
+export const pairInput = z.strictObject({
+  draft: text,
+  points: z
+    .array(z.strictObject({ id: z.string().max(100), quote: text }))
+    .max(80),
+});
+export const pairOutput = z.strictObject({ pairs: z.array(pair).max(80) });
+export function compare(
+  points: Point[],
+  draft: string,
+  pairs: Pair[] = [],
+  corrections: Record<string, string> = {},
+) {
+  const eligible = points.filter(
+    (p) => p.topic !== "project" && !p.reportedByUser,
+  );
+  const seen = new Set<string>();
+  const claims = extract(draft)
+    .filter((p) => p.topic !== "project")
+    .map((p) => ({ start: p.start, quote: p.quote }));
+  for (const m of draft.matchAll(new RegExp(broad.source, "gi")))
+    claims.push({ start: m.index, quote: m[0] });
+  for (const { draftQuote: q } of pairs) {
+    if (
+      !q?.trim() ||
+      split.test(q) ||
+      !draft.includes(q) ||
+      /^(website|app|site)$/i.test(q)
+    )
+      continue;
+    const start = draft.indexOf(q);
+    if (
+      !claims.some(
+        (c) => c.start < start + q.length && start < c.start + c.quote.length,
+      )
+    )
+      claims.push({ start, quote: q });
+  }
+  const rows: {
+    draftQuote: string | null;
+    client: string;
+    pointId: string;
+    label: string;
+    key: string;
+  }[] = [];
+  for (const { start, quote } of claims.sort((a, b) => a.start - b.start)) {
+    const key = String(start);
+    const proposed = pairs.find((x) => x.draftQuote === quote)?.pointId;
+    const corrected = Object.hasOwn(corrections, key);
+    const match = eligible.find(
+      (p) =>
+        normalized(p.quote) === normalized(quote) ||
+        normalized(p.value ?? "") === normalized(quote),
+    );
+    const candidate = eligible.find((p) => p.id === proposed);
+    const p = corrected
+      ? eligible.find((p) => p.id === corrections[key])
+      : match;
+    const clause = context(draft, start).clause;
+    const label = negative.test(clause)
+      ? "Excluded by you"
+      : broad.test(quote)
+        ? "Broad promise"
+        : !p || p.status === "excluded"
+          ? "Added by you"
+          : p.status === "confirmed"
+            ? "Backed"
+            : hedge.test(clause)
+              ? "Still open"
+              : "Hardened";
+    if (p) seen.add(p.id);
+    rows.push({
+      draftQuote: quote,
+      client:
+        p?.value ??
+        p?.quote ??
+        (!corrected && candidate
+          ? "Suggested match: " + candidate.quote
+          : "Not mentioned"),
+      pointId: p?.id ?? "",
+      label,
+      key,
+    });
+  }
+  for (const p of eligible)
+    if (p.status === "confirmed" && !seen.has(p.id))
+      rows.push({
+        draftQuote: null,
+        client: p.value ?? p.quote,
+        label: "Left out",
+        pointId: p.id,
+        key: p.id,
+      });
+  return rows;
+}

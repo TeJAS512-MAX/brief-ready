@@ -1,0 +1,141 @@
+"use client";
+import { useState } from "react";
+import { compare, pairOutput, type Pair } from "../lib/promise";
+import { draftExample } from "../lib/rules";
+import { redact } from "../lib/redact";
+import type { Point } from "../lib/schema";
+export default function PromisePanel({
+  points,
+  demo,
+}: {
+  points: Point[];
+  demo: boolean;
+}) {
+  const [draft, setDraft] = useState(demo ? draftExample : "");
+  const [ai, setAi] = useState(false),
+    [busy, setBusy] = useState(false);
+  const [pairs, setPairs] = useState<Pair[] | null>(null);
+  const [partial, setPartial] = useState(true);
+  const [fixes, setFixes] = useState<Record<string, string>>({});
+  const masked = redact(draft);
+  const eligible = points.filter(
+    (p) => p.topic !== "project" && !p.reportedByUser,
+  );
+  async function check() {
+    setBusy(true);
+    setFixes({});
+    let next: Pair[] = [],
+      local = true;
+    if (ai)
+      try {
+        const r = await fetch("/api/pair", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            draft: masked.text,
+            points: eligible.map((p) => ({
+              id: p.id,
+              quote: redact(p.value ?? p.quote).text,
+            })),
+          }),
+          signal: AbortSignal.timeout(16000),
+        });
+        const body = await r.json();
+        if (r.ok && !body.partial) {
+          next = pairOutput
+            .parse({ pairs: body.pairs })
+            .pairs.filter((p) => !p.draftQuote?.includes("["));
+          local = false;
+        }
+      } catch {}
+    setPartial(local);
+    setPairs(next);
+    setBusy(false);
+  }
+  return (
+    <section id="promise">
+      <h2>Promise Check</h2>
+      <p>
+        Did a “maybe” become a promise? Compare your draft with the client’s
+        words. Remove names and passwords first.
+      </p>
+      <textarea
+        aria-label="Draft reply"
+        value={draft}
+        disabled={busy}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setPairs(null);
+        }}
+      />
+      <label>
+        <input
+          type="checkbox"
+          checked={ai}
+          disabled={busy}
+          onChange={(e) => setAi(e.target.checked)}
+        />{" "}
+        Send filtered draft and client quotes to Gemini for matching
+      </label>
+      {ai && (
+        <pre>
+          {masked.text}
+          {"\n"}
+          {eligible.map((p) => redact(p.value ?? p.quote).text).join(" · ")}
+        </pre>
+      )}
+      <div className="actions">
+        <button
+          className="primary"
+          disabled={!draft.trim() || draft.length > 4000 || busy}
+          onClick={check}
+        >
+          {busy ? "Checking…" : "Check promises"}
+        </button>
+      </div>
+      {pairs && (
+        <>
+          <p>
+            {partial ? "Partial · Local rules" : "Gemini + rules"} · Review each
+            match. Use the list to correct a pairing.
+          </p>
+          {compare(points, draft, pairs, fixes).map((row) => (
+            <div className="pair" key={row.key}>
+              <div>
+                <small>Client</small>
+                <strong>{row.client}</strong>
+              </div>
+              <b
+                className={
+                  "badge " + (row.label === "Backed" ? "confirmed" : "unclear")
+                }
+              >
+                {row.label}
+              </b>
+              <div>
+                <small>Your draft</small>
+                <strong>{row.draftQuote ?? "Not mentioned"}</strong>
+              </div>
+              {row.draftQuote && (
+                <select
+                  aria-label={"Match for " + row.draftQuote}
+                  value={row.pointId}
+                  onChange={(e) =>
+                    setFixes({ ...fixes, [row.key]: e.target.value })
+                  }
+                >
+                  <option value="">No match</option>
+                  {eligible.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.value ?? p.quote}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}

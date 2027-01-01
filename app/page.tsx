@@ -1,4 +1,5 @@
 "use client";
+import PromisePanel from "./PromisePanel";
 import { useState } from "react";
 import { bakery } from "../lib/rules";
 import { redact } from "../lib/redact";
@@ -130,6 +131,7 @@ export default function Home() {
             <a href="#review">Review</a>
             <a href="#questions">Questions</a>
             <a href="#brief">Brief</a>
+            <a href="#promise">Promise Check</a>
           </nav>
           <button className="primary" onClick={() => setInput("")}>
             ＋ New request
@@ -371,6 +373,11 @@ export default function Home() {
             })}
           </div>
         </section>
+        <PromisePanel
+          key={sources[0].text}
+          points={points}
+          demo={sources[0].text === bakery}
+        />
         <footer>
           Review each line before sharing. BriefReady never sends messages for
           you.
