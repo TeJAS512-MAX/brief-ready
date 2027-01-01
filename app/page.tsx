@@ -418,7 +418,10 @@ export default function Home() {
                 ? "Bakery website"
                 : "Client request"}
             </h2>
-            <p>Check the highlighted words before you quote.</p>
+            <p>
+              Turn a client message into a brief. Check what’s agreed and what
+              to ask before you quote.
+            </p>
           </div>
           <button aria-pressed={quick} onClick={() => setQuick(!quick)}>
             Quick view

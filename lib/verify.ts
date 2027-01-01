@@ -14,12 +14,16 @@ import {
   normalized,
   background,
   qualifier,
+  correction,
 } from "./rules";
 export function context(text: string, start: number) {
   const left = text.slice(0, start).split(split).at(-1) ?? "";
   const right = text.slice(start).split(split);
   const full = left + right[0];
-  const clause = left + right[0].split(qualifier)[0];
+  const scopedLeft = negative.test(left)
+    ? left.split(correction).at(-1)!
+    : left;
+  const clause = scopedLeft + right[0].split(qualifier)[0];
   return {
     full,
     clause: clause + (text[start + right[0].length] === "?" ? "?" : ""),

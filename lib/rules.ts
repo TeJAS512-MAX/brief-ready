@@ -4,9 +4,9 @@ export const bakery =
 export const draftExample =
   "Website with a menu page and online ordering, ready before Diwali, ₹15,000.";
 export const hedge =
-  /\b(maybe|might|if|later|probably|perhaps|ideally|would be nice|not sure|may|could|possibly|optional|no rush|unless|roughly|around|undecided|depends|not yet|would like|possibly)\b|\?/i;
+  /\b(maybe|might|if|later|probably|perhaps|ideally|would be nice|not sure|may|could|possibly|optional|no rush|unless|roughly|around|undecided|depends|not yet|would like|can we|can you|should we|haven['’]t decided|hasn['’]t decided|not decided)\b|\?/i;
 export const negative =
-  /\b(not(?! sure| yet| only)|no(?! rush| later)|don['’]t|do not|without|never|skip|excluding|remove|excluded|won['’]t|can['’]t)\b/i;
+  /\b(not(?! sure| yet| only| decided)|no(?! rush| later)|(?:don|doesn|didn|isn|aren|won|can|shouldn|wouldn)['’]t|do not(?! yet)|without|never|skip|excluding|remove|exclude|excluded)\b/i;
 export const vague =
   /\b(modern|simple|nice|clean|good|fast|asap|soon|professional|user[ -]friendly|like amazon)\b/i;
 export const takeback =
@@ -15,10 +15,11 @@ export const broad =
   /\b(everything|full|complete|unlimited|all of it|whatever you need)\b/i;
 export const split = /[.!?;\n]|\bbut\b/i;
 export const background =
-  /\b(old|existing|current|previous|currently|already|used to|previously|had|or|either|considering|example|for instance|thinking of|consider|possibly|unsure|tbd)\b/i;
+  /\b(old|existing|current|previous|currently|already|used to|previously|had|paid|spent|last (?:site|app|website|project)|or|either|considering|example|for instance|thinking of|consider|possibly|unsure|tbd)\b/i;
 // A new qualifier can start a separate requirement within one sentence.
 export const qualifier =
-  /\s+(?:without\s+(?!(?:delay|fail)\b)|and\s+(?:maybe|perhaps|possibly|no|skip|exclude)\s+)/i;
+  /,\s*not\s+(?!(?:sure|yet|decided)\b)|\s+(?:without\s+(?!(?:delay|fail)\b)|and\s+(?:maybe|perhaps|possibly|no|skip|exclude)\s+)/i;
+export const correction = /,\s*(?=(?:just|only)\s+)/i;
 export const heading =
   /^(?:budget|price|cost|deadline|date|launch(?: date)?|timeline|scope|requirements?|features?|pages?|content|design|hosting|revisions?|responsibilities|sign[- ]off|project|notes?|deliverables?|description|goal|platform|style|payment|contact|email|phone|priority)$/i;
 export const injection =

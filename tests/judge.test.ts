@@ -101,3 +101,80 @@ test("a changed quantity cannot be approved by forcing a match", () => {
     "Backed",
   );
 });
+
+import { missing } from "../lib/verify";
+test("Round 1 · a relaxed deadline after Friday reopens the original date", () => {
+  const p = extract("Deliver Friday.").map((x) => ({ ...x, checked: true }));
+  const r = reply(p, round(ask(p), 0), "No rush.", "reply-1");
+  expect(r.points.map((x) => x.quote)).toEqual(["Friday", "No rush"]);
+  expect(
+    r.points.every(
+      (x) =>
+        x.status === "unclear" &&
+        !x.checked &&
+        x.reasons.includes("Conflicting messages"),
+    ),
+  ).toBe(true);
+});
+test("Round 1 · a reference site cannot imply features", () => {
+  expect(
+    extract("Make it like Amazon.").map((p) => [p.quote, p.status]),
+  ).toEqual([["like Amazon", "unclear"]]);
+});
+test("Round 1 · one independently specified missing decision per sample", () => {
+  const absent = [
+    "pages",
+    "hosting",
+    "date",
+    "budget",
+    "design",
+    "responsibilities",
+    "content",
+    "features",
+    "revisions",
+    "definition of done",
+    "pages",
+    "hosting",
+    "date",
+    "budget",
+    "design",
+    "responsibilities",
+    "content",
+    "pages",
+    "revisions",
+    "definition of done",
+  ];
+  expect(absent.length).toBe(cases.length);
+  cases.forEach(([text], i) =>
+    expect(missing(extract(text)), text).toContain(absent[i]),
+  );
+});
+
+test.each([
+  ["Login isn’t required.", "Login", "excluded"],
+  ["We haven’t decided on a blog.", "blog", "unclear"],
+  ["We paid ₹25000 for the last site.", "₹25000", "unclear"],
+  ["Can we add a blog", "blog", "unclear"],
+  ["We have a gallery already.", "gallery", "unclear"],
+  ["We need a website, not a blog.", "website", "confirmed"],
+  ["No need for login, just a gallery.", "gallery", "confirmed"],
+  ["Add contact form only if we get approval.", "contact form", "unclear"],
+  ["Around ₹15,000 if possible.", "₹15,000", "unclear"],
+  ["Add gallery and exclude login.", "login", "excluded"],
+  ["The old quote was ₹10,000. Now ₹18,000.", "₹18,000", "unclear"],
+])("extra wording · %s", (text, q, status) =>
+  expect(extract(text).find((p) => p.quote === q)?.status).toBe(status),
+);
+test("an explicitly unlimited draft is still broad when negation applies only to another feature", () => {
+  expect(compare([], "Unlimited revisions without login")[0].label).toBe(
+    "Broad promise",
+  );
+});
+test("a date cannot be silently superseded by a later uncertain answer", () => {
+  const p = extract("Launch Friday");
+  expect(
+    reply(p, round(ask(p), 0), "Maybe Monday", "reply-1").points.every(
+      (point) => point.status !== "confirmed",
+    ),
+  ).toBe(true);
+});

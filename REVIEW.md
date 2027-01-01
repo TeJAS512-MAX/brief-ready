@@ -1,5 +1,24 @@
 # BriefReady review against AGENTS.md
 
+## Judge walkthrough
+
+Start with the bakery sample and press **Check promises**. Ask what the client actually agreed to pay. The draft introduces ₹15,000. The request contains no price. Compare “Maybe online ordering later” with the draft and show how the condition disappeared. The menu page matches, the date also became firm and the draft omits the contact form.
+
+Copy the questions. Paste `1B, 2A, 3 = 25 Oct` into Client reply. Open History on the date. The new answer is visible, ordering moves out of the current checklist and the reviewer still has to check the changed line. A confirmed contact form still leaves its fields and recipient to discuss.
+
+For an unseen example, try “Our old site had a blog. Add a landing page without login. Make it work in Kannada.” The old blog needs clarification, the landing page is requested, login is excluded and the language requirement needs manual review. Click the uncovered text to add it. A human can override every label.
+
+## Round 1 evidence
+
+| Check | Observed result |
+| --- | --- |
+| One target quote and status per English example in [judge.test.ts](tests/judge.test.ts) | 12 of 20 passed before fixes and 20 of 20 after fixes. All returned spans were checked against the exact source and started unticked in the final run. |
+| One specified missing decision per example | 20 of 20 appeared in the missing list. These are spot checks of omissions. |
+| Other plan examples | Friday followed by “No rush” reopens both dates. A reference to Amazon produces an unclear comparison. No features are inferred from the reference. |
+| Fallback | The public analysis endpoint returned HTTP 200 with Partial. Local rules remain usable. No live model result is claimed for this deployment. |
+
+These examples were written for development and used to improve the rules. They do not measure performance on unseen client work. The proposed same-model baseline, full counts of invented and missed facts, false alarms, gap recall across all labelled decisions, freelancer interviews and timed human trials remain unmeasured. Do not present targets as results.
+
 The review distinguishes a word being present, a rule proposing a status, a client giving an answer and a person checking the result. Checking a line means the reviewer read it. It does not establish acceptance of a contract.
 
 ## What was checked and changed

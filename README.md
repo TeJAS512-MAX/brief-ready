@@ -2,7 +2,9 @@
 
 [Open the public demo](https://briefready-workspace-three.vercel.app) · [Build specification](AGENTS.md) · [Requirements review and limits](REVIEW.md)
 
-BriefReady turns an English website or app request into a reviewable scope, questions and checklist. The original words stay visible beside the proposed decisions. The app does not send a message to the client.
+BriefReady helps freelancers catch unintended promises before they quote a project. When a client says “Maybe online ordering later” and a draft promises online ordering, Promise Check shows both phrases and flags the change. Every proposed requirement links back to the message. The freelancer decides what to keep and sends their own reply.
+
+The [judge walkthrough and test results](REVIEW.md) explain where the rules can still fail. The public demo works in Partial mode without a model key. Start with the labelled sample or paste a new English website or app request.
 
 ## Run locally
 
@@ -22,7 +24,7 @@ For Gemini suggestions, copy .env.example to .env.local, set GEMINI_API_KEY priv
 1. Open the labelled bakery sample. Compare the menu page and contact form with the conditional ordering and date. Try Quick view and the sentence-level Not sure control.
 2. Before changing the sample, run Promise Check. Expect menu page backed, ordering and Diwali hardened, ₹15,000 added by you and contact form left out. Use the match menus to correct a pairing.
 3. Copy the numbered questions. Reload, then paste `1B, 2A, 3 = 25 Oct, also add a gallery` in Client reply. Check the history and generate the next questions when needed.
-4. Review and tick confirmed points. Copy the editable brief and checklist. Changes to scope regenerate the text. Save any edits you want to keep before changing the scope.
+4. Review and tick confirmed points. Copy the editable brief and checklist. Scope changes refresh the text and retain the last manual edit for comparison. Starting another request replaces the workspace.
 5. Try a new request with “Add a menu page and make it work in Kannada”. Review the underlined phrase. Add a point or mark it as not a requirement. Delete my data returns the workspace to the sample.
 
 ## Verification and privacy
@@ -45,7 +47,7 @@ npm run test:e2e
 
 The end-to-end test starts the production build. To use an installed Chrome instead of downloading Chromium, set PLAYWRIGHT_CHANNEL to chrome. For a normal production start use npm start after building.
 
-The final local run passed 68 Vitest tests across nine files, strict type checking, the Next.js production build and one Playwright journey in Chrome. The journey includes speaker selection, five promise labels, reload, reply history, coverage, data deletion and width checks at 320, 390, 768 and 1280 pixels. Separate local live checks exercised Gemini extraction and pairing with the bakery fixture. No live key is required for automated tests.
+Local verification covers 115 Vitest tests across ten files, strict type checking, the Next.js production build and two Playwright journeys in Chrome. They exercise speaker selection, five promise labels, reload, reply history, coverage, previous edits, data deletion and width checks at 320, 390, 768 and 1280 pixels. No live key is required for automated tests.
 
 ## AI assistance and assets
 
