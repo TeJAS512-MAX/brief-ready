@@ -63,7 +63,11 @@ export default function Home() {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const result = brief(points);
   const [sets, setSets] = useState<Round[]>([]);
-  const [answer, setAnswer] = useState("");
+  const [replyText, setAnswer] = useState("");
+  const [speaker, setSpeaker] = useState("");
+  const replyNames = speakers(replyText);
+  const answer =
+    replyNames.length > 1 ? clientText(replyText, speaker) : replyText;
   const [pick, setPick] = useState("");
   const [ready, readySet] = useState(false);
   const [saving, saveSet] = useState(false);
@@ -119,6 +123,8 @@ export default function Home() {
     setQuick(false);
     setSources([sample]);
     change(extract(bakery));
+    setEdits({});
+    setSpeaker("");
     saveSet(false);
     setSets([]);
     setPick("");
@@ -145,17 +151,22 @@ export default function Home() {
       return setNotice("Unknown question code. Choose the matching list.");
     const id = "reply-" + sources.length;
     const next = reply(points, set, answer, id);
-    if (!next.used)
+    if (
+      !next.used &&
+      (/^(yes|no|ok|unsure|unknown)[.!?]?$/i.test(answer.trim()) ||
+        !coverage(answer, id, [], []).length)
+    )
       return setNotice("No clear answer found. Check the number and choices.");
     setSources([...sources, { id, text: answer }]);
-    change(next.points);
+    if (next.used) change(next.points);
+    setSpeaker("");
     saveSet(true);
     selectGap(null);
     setSets(sets.length ? sets : [current]);
     setAnswer("");
     setNotice(
       next.skipped.length
-        ? "Some answers stayed open: " + next.skipped.join(", ")
+        ? "Some answers stayed open. Review the highlighted reply."
         : "Reply applied. Check the updated lines.",
     );
   }
@@ -178,7 +189,14 @@ export default function Home() {
   function change(next: Point[]) {
     saveSet(true);
     setPoints(next);
-    setEdits({});
+    setEdits((old) => {
+      const history: Record<string, string> = {};
+      for (const k of ["body", "checklist"]) {
+        const last = old[k] ?? old["previous-" + k];
+        if (last !== undefined) history["previous-" + k] = last;
+      }
+      return history;
+    });
     setFilter("all");
   }
   function update(id: string, patch: Partial<Point>) {
@@ -199,6 +217,9 @@ export default function Home() {
     saveSet(true);
     setSources([{ id: "request", text: clean }]);
     change(data.points);
+    setEdits({});
+    setSpeaker("");
+    setQuick(false);
     setMode(
       data.partial ? "Partial · Local rules" : "Gemini + verified quotes",
     );
@@ -227,7 +248,12 @@ export default function Home() {
   function highlights(s: Source) {
     let at = 0;
     const nodes: React.ReactNode[] = [];
-    for (const p of [...points, ...uncovered]
+    const answers = points.flatMap((p) =>
+      (p.evidence ?? [])
+        .filter((e) => e.sourceId === s.id)
+        .map((e) => ({ ...p, ...e, quote: s.text.slice(e.start, e.end) })),
+    );
+    for (const p of [...answers, ...points, ...uncovered]
       .filter((p) => p.sourceId === s.id && p.start >= 0)
       .sort((a, b) => a.start - b.start)) {
       if (p.start < at) continue;
@@ -249,8 +275,12 @@ export default function Home() {
       nodes.push(
         s.text.slice(at, p.start),
         <button
-          key={p.id}
-          id={"quote" + p.id}
+          key={p.id + "-" + p.start}
+          id={
+            p.sourceId === points.find((x) => x.id === p.id)?.sourceId
+              ? "quote" + p.id
+              : undefined
+          }
           title={String(p.status)}
           className={"mark " + p.status + (focus === p.id ? " active" : "")}
           onClick={() => jump(p.id, "card")}
@@ -555,10 +585,28 @@ export default function Home() {
               <textarea
                 aria-label="Client reply"
                 maxLength={4000}
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
+                value={replyText}
+                onChange={(e) => {
+                  setSpeaker("");
+                  setAnswer(e.target.value);
+                }}
                 placeholder="1B, 2A, 3 = 25 Oct"
               />
+              {replyNames.length > 1 && (
+                <label>
+                  Which side is the client?
+                  <select
+                    aria-label="Client speaker for reply"
+                    value={speaker}
+                    onChange={(e) => setSpeaker(e.target.value)}
+                  >
+                    <option value="">Choose a speaker</option>
+                    {replyNames.map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <button
                 className="primary"
                 disabled={!answer.trim()}
@@ -700,19 +748,27 @@ export default function Home() {
           <div className="row">
             <h2>Project brief</h2>
             <span className="pill">
-              {Object.keys(edits).length || uncovered.length
+              {edits.body !== undefined ||
+              edits.checklist !== undefined ||
+              uncovered.length
                 ? "Draft, not checked"
                 : result.label}
             </span>
           </div>
-          <p>Edits are yours. Updating scope regenerates both documents.</p>
+          <p>
+            Scope changes refresh both documents. Your last edits stay below for
+            comparison.
+          </p>
           <div className="columns">
             {(["body", "checklist"] as const).map((k) => {
               const name = k === "body" ? "brief" : "checklist",
                 value = edits[k] ?? result[k];
               return (
                 <div key={k}>
-                  <strong>{name}</strong>
+                  <strong>
+                    {name}
+                    {edits[k] !== undefined ? " · Your edits" : ""}
+                  </strong>
                   <textarea
                     aria-label={name}
                     value={value}
@@ -736,12 +792,23 @@ export default function Home() {
                   >
                     Copy {name}
                   </button>
+                  {edits["previous-" + k] !== undefined && (
+                    <details className="mt-3">
+                      <summary>Previous {name} edits · outdated</summary>
+                      <textarea
+                        readOnly
+                        aria-label={"Previous " + name + " edits"}
+                        value={edits["previous-" + k]}
+                      />
+                    </details>
+                  )}
                 </div>
               );
             })}
           </div>
         </section>
         <PromisePanel
+          sources={sources}
           key={epoch + "-" + String(sources[0].text === bakery)}
           points={points}
           demo={sources[0].text === bakery}

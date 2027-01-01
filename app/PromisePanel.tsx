@@ -4,10 +4,24 @@ import { compare, pairOutput, type Pair } from "../lib/promise";
 import { draftExample } from "../lib/rules";
 import { redact } from "../lib/redact";
 import type { Point } from "../lib/schema";
+import { context } from "../lib/verify";
+const explanations: Record<string, string> = {
+  Hardened:
+    "Your draft makes an open question sound settled. Ask the client first.",
+  "Left out": "This confirmed point is missing from the draft.",
+  "Added by you": "The client has not agreed to this exact commitment.",
+  "Broad promise": "Spell out the limits before sending.",
+  "Excluded by you": "Check that the client agrees to leave this out.",
+  "Still open": "The wording leaves this decision open.",
+  Backed:
+    "The wording matches a confirmed point. Check the surrounding details.",
+};
 export default function PromisePanel({
+  sources,
   points,
   demo,
 }: {
+  sources: { id: string; text: string }[];
   points: Point[];
   demo: boolean;
 }) {
@@ -18,6 +32,13 @@ export default function PromisePanel({
   const [partial, setPartial] = useState(true);
   const [fixes, setFixes] = useState<Record<string, string>>({});
   const masked = redact(draft);
+  const rows = pairs ? compare(points, draft, pairs, fixes) : [];
+  function clientContext(id: string) {
+    const point = points.find((p) => p.id === id);
+    if (!point || point.value) return "";
+    const source = sources.find((s) => s.id === point.sourceId);
+    return source ? context(source.text, point.start).full.trim() : "";
+  }
   const eligible = points.filter(
     (p) => p.topic !== "project" && !p.reportedByUser,
   );
@@ -99,11 +120,20 @@ export default function PromisePanel({
             {partial ? "Partial · Local rules" : "Gemini + rules"} · Review each
             match. Use the list to correct a pairing.
           </p>
-          {compare(points, draft, pairs, fixes).map((row) => (
+          {!rows.some((r) => r.draftQuote) && (
+            <p role="status">
+              No draft claims recognised. Check the whole reply manually.
+            </p>
+          )}
+          {rows.map((row) => (
             <div className="pair" key={row.key}>
               <div>
                 <small>Client</small>
-                <strong>{row.client}</strong>
+                <strong>
+                  {row.label === "Hardened"
+                    ? clientContext(row.pointId) || row.client
+                    : row.client}
+                </strong>
               </div>
               <b
                 className={
@@ -115,6 +145,7 @@ export default function PromisePanel({
               <div>
                 <small>Your draft</small>
                 <strong>{row.draftQuote ?? "Not mentioned"}</strong>
+                <small className="block mt-1">{explanations[row.label]}</small>
               </div>
               {row.draftQuote && (
                 <select

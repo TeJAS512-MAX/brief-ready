@@ -76,3 +76,35 @@ test("from a client message through review, questions, promises and deletion", a
     .poll(() => page.evaluate(() => localStorage.getItem("briefready-v2")))
     .toBeNull();
 });
+test("review the wording, preserve edits and keep unknown client text", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Check promises" }).click();
+  await expect(page.locator(".pair").nth(1)).toContainText(
+    "Maybe online ordering later",
+  );
+  await page
+    .getByLabel("Draft reply", { exact: true })
+    .fill("I can arrange courier dispatch");
+  await page.getByRole("button", { name: "Check promises" }).click();
+  await expect(page.getByText(/No draft claims recognised/)).toBeVisible();
+  await page.getByLabel("brief", { exact: true }).fill("My delivery notes");
+  const input = page.getByLabel("Client reply", { exact: true });
+  await input.fill("Me: I promise checkout\nAda: Please support Kannada");
+  const apply = page.getByRole("button", { name: "Apply reply" });
+  await expect(apply).toBeDisabled();
+  await page.getByLabel("Client speaker for reply").selectOption("Ada");
+  await apply.click();
+  await expect(
+    page.locator(".uncovered").filter({ hasText: "Kannada" }),
+  ).toBeVisible();
+  await expect(page.locator(".quote").last()).not.toContainText("checkout");
+  await input.fill("1B, 2A, 3 = 25 Oct");
+  await apply.click();
+  await page.reload();
+  await expect(page.getByLabel("Previous brief edits")).toHaveValue(
+    "My delivery notes",
+  );
+  await expect(page.getByLabel("brief", { exact: true })).toHaveValue(/25 Oct/);
+});
