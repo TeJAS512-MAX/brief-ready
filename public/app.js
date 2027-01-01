@@ -114,7 +114,7 @@ function request(edit) {
       (edit ? source.length : 0) +
       " / 4000</small></div>" +
       (location.protocol !== "file:"
-        ? '<label><input id="ai" type="checkbox"> Include Gemini suggestions</label><div id="preview" hidden><small>Text sent to Gemini</small><pre id="masked"></pre></div><p class="note">Gemini receives filtered text and Google may review it. Remove names, passwords and private details. We mask common emails and phone numbers. Leave unchecked to stay on this device.</p>'
+        ? '<label><input id="ai" type="checkbox"> Include AI suggestions</label><div id="preview" hidden><small>Text sent for analysis</small><pre id="masked"></pre></div><p class="note">OpenAI receives the filtered text first when configured. If unavailable, the same text may go to Google Gemini for analysis and review. Remove names, passwords and private details. We mask common emails and phone numbers. Leave unchecked to stay on this device.</p>'
         : "<p>Offline mode · Partial analysis using local rules.</p>") +
       '<p id="error" role="alert"></p>',
     "run",
@@ -141,15 +141,19 @@ async function run(button) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: redact(text) }),
-        signal: AbortSignal.timeout(18000),
+        signal: AbortSignal.timeout(31000),
       });
       if (!r.ok) throw Error();
       extras = await r.json();
       if (!Array.isArray(extras)) throw Error();
-      method = "Gemini + rules";
+      const provider = r.headers.get("X-BriefReady-Provider");
+      if (!["OpenAI", "Gemini"].includes(provider)) throw Error();
+      method = provider + " + rules";
     } catch {
       extras = [];
-      toast("Gemini unavailable. Showing partial results from local rules.");
+      toast(
+        "AI analysis unavailable. Showing partial results from local rules.",
+      );
     }
     if (!popup.open || !button.isConnected) return;
   }
@@ -428,7 +432,7 @@ function finding(p) {
       ? "<em>" +
         [
           p.mine ? "Your edit" : "",
-          p.ai ? "Gemini suggestion" : "",
+          p.ai ? "AI suggestion" : "",
           p.conflict ? "Conflict" : "",
           p.history.length ? "Reply history (" + p.history.length + ")" : "",
         ]

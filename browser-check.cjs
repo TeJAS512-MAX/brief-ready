@@ -1,4 +1,4 @@
-// Run with a local server on port 4173. Only the built-in sample may reach Gemini.
+// Run with a local server on port 4173. Only the built-in sample may reach an AI provider.
 const pw = require("playwright-core");
 (async () => {
   const b = await pw.chromium.launch({ channel: "chrome", headless: true });
@@ -61,12 +61,32 @@ const pw = require("playwright-core");
     assert.equal(sent, filtered);
     assert.match(await p.locator(".eyebrow").innerText(), /partial/i);
     await p.unroute("**/api/analyse");
+    await p.route("**/api/analyse", (route) =>
+      route.fulfill({
+        status: 200,
+        headers: { "X-BriefReady-Provider": "OpenAI" },
+        json: [{ name: "Colour picker", quote: "colour picker" }],
+      }),
+    );
+    await click("new");
+    await p.fill("#input", "Need a colour picker.");
+    await p.check("#ai");
+    await click("run");
+    await p.waitForSelector("dialog", { state: "hidden" });
+    assert.match(await p.locator(".eyebrow").innerText(), /OpenAI/i);
+    assert.match(await p.locator("main").innerText(), /AI suggestion/);
+    await p.unroute("**/api/analyse");
     await click("new");
     await click("sample");
     await p.check("#ai");
     await click("run");
-    await p.waitForSelector("dialog", { state: "hidden", timeout: 23000 });
-    console.log(await p.locator(".eyebrow").innerText());
+    await p.waitForSelector("dialog", { state: "hidden", timeout: 35000 });
+    const live = await p.locator(".eyebrow").innerText();
+    console.log(live);
+    if (process.env.EXPECT_PROVIDER)
+      assert.ok(
+        live.toLowerCase().includes(process.env.EXPECT_PROVIDER.toLowerCase()),
+      );
     for (const w of [320, 390, 768, 1024, 1366]) {
       await p.setViewportSize({ width: w, height: 850 });
       for (let n = 0; n < 4; n++) {
