@@ -89,6 +89,40 @@ export function reply(
         start: start + p.start,
         end: start + p.end,
       }));
+      // A named yes/no answers that feature only. Never infer a choice from a bare yes.
+      const named = raw.match(/^(.+?)\s*[:–-]?\s+(yes|no)[.!]?$/i);
+      if (
+        named &&
+        extra.length === 1 &&
+        extra[0].topic === "features" &&
+        normalized(named[1]) === normalized(extra[0].quote)
+      ) {
+        const existing = points.filter(
+          (p) =>
+            p.topic === "features" &&
+            normalized(p.quote) === normalized(named[1]),
+        );
+        if (existing.length === 1) {
+          const point = existing[0];
+          const status =
+            named[2].toLowerCase() === "yes" ? "confirmed" : "excluded";
+          const conflict =
+            qualified ||
+            point.reportedByUser ||
+            point.reasons.includes("Conflicting messages") ||
+            (point.status !== "unclear" && point.status !== status);
+          if (conflict || point.status !== status) point.checked = false;
+          point.history = [...point.history, point.status + " → " + raw];
+          point.evidence = [
+            ...(point.evidence ?? []),
+            { sourceId, start, end: start + raw.length },
+          ];
+          point.status = conflict ? "unclear" : status;
+          point.reasons = conflict ? ["Conflicting messages"] : [];
+          used++;
+          continue;
+        }
+      }
       if (
         !extra.length &&
         takeback.test(raw) &&

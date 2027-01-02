@@ -57,7 +57,7 @@ Try “Build a modern website quickly” in New request. The first version misse
 
 | Build and Finish evidence | How to verify |
 | --- | --- |
-| Core workflow and completeness | [Event cases](tests/rubric.test.ts) and [eight browser journeys](tests/journey.spec.ts) cover paste, review, copy, reply and deletion. |
+| Core workflow and completeness | [Event cases](tests/rubric.test.ts) and [nine browser journeys](tests/journey.spec.ts) cover paste, review, copy, reply and deletion. |
 | Technical decisions | The browser masks contacts and keeps the source. Optional server calls use Zod and provider limits. Exact quote offsets and clause rules determine labels. Templates and manual decisions control exports. |
 | Three improvements | [Promise Check](lib/promise.ts) compares draft claims, [Coverage Check](lib/coverage.ts) surfaces unmatched text and [Reply by Number](lib/reply.ts) preserves earlier decisions. |
 | Reliability | The first event-specific run failed 14 of 17 checks. The final run passed all 17 including ambiguous counts, ownership, dates and mobile constraints. These are development cases. |
@@ -79,3 +79,13 @@ The [additional regression cases](tests/pressure.test.ts) reproduce problems fou
 The browser suite includes keyboard-only evidence navigation, denied browser storage, blocked network requests, opt-in contact masking, markup, the input limit and clipboard verification. These checks use Chrome and emulated phone widths. They do not replace a screen reader audit or interviews. English rules can still miss paraphrases, misread conjunctions and flag compatible counts as conflicts. The reviewer must read the original words.
 
 For a user trial, give each participant an unfamiliar project message, ask them to produce questions without guidance and observe their first incorrect assumption. Record time to copy, missed requirements, unwarranted confirmations and the exact step where they got stuck. Use synthetic messages without personal details. No participant results are reported here.
+
+## Everyday language follow-up
+
+[36 follow-up checks](tests/everyday.test.ts) cover common client expressions, named answers, Indian budgets, ordinal dates and draft items outside the known vocabulary. The first run failed 24 of the original 30 checks. The revised suite includes six more cases.
+
+Try “I will also do social media marketing and logo design.” Each item gets its own **Check this yourself** row. A reviewer can choose a corresponding client point. This warning means the rules cannot verify the phrase. It does not establish whether the client requested it. Short acknowledgements and contact-only text are skipped. A recognised phrase can still hide an unfamiliar detail in the same item.
+
+The bakery reply “online ordering yes, budget is ₹20,000” updates the original ordering point and records a separate budget. Bare “yes” remains unresolved. A number without a currency after “budget” is quoted and left open. Relative dates such as “next month” still require an exact day.
+
+The plan proposed Gemini. The submitted implementation tries OpenAI first when the user opts in, then falls back to Gemini. The public verification used local rules. The first repository commit is dated 1 January 2027 at 17:40:58 IST. The earlier prototype remains in legacy for transparency and is excluded from the production upload. Only the organisers can confirm how their build window applies.

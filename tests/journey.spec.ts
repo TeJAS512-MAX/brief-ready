@@ -247,3 +247,35 @@ test("pasted markup stays inert and overlong input cannot replace the review", a
   await expect(page.locator(".quote")).toHaveText(sample);
   await expect(page.locator(".quote em")).toHaveCount(0);
 });
+test("manual draft checks and a named reply survive a fresh bakery review", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /New request/ }).click();
+  await page.getByRole("button", { name: "Use bakery example" }).click();
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  const draft = page.getByLabel("Draft reply", { exact: true });
+  await draft.fill("I will also do social media marketing and logo design.");
+  await page.getByRole("button", { name: "Check promises" }).click();
+  const manual = page
+    .locator(".pair")
+    .filter({ hasText: "Check this yourself" });
+  await expect(manual).toHaveCount(2);
+  await expect(manual.first()).toContainText("social media marketing");
+  await expect(manual.last()).toContainText("logo design");
+  await page
+    .getByLabel("Client reply", { exact: true })
+    .fill("online ordering yes, budget is ₹20,000");
+  await page.getByRole("button", { name: "Apply reply" }).click();
+  await expect(page.getByLabel("Checked online ordering")).toBeVisible();
+  await page.reload();
+  await expect(
+    page.locator("article").filter({ hasText: "online ordering" }),
+  ).toHaveCount(1);
+  await expect(page.getByLabel("checklist", { exact: true })).toHaveValue(
+    /online ordering/,
+  );
+  await expect(page.getByLabel("brief", { exact: true })).toHaveValue(
+    /₹20,000/,
+  );
+});

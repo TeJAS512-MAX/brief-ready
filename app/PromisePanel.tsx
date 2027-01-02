@@ -6,6 +6,8 @@ import { redact } from "../lib/redact";
 import type { Point } from "../lib/schema";
 import { context } from "../lib/verify";
 const explanations: Record<string, string> = {
+  "Check this yourself":
+    "This part of your draft has no clear match. Check the client’s words before promising it.",
   Hardened:
     "Your draft makes an open question sound settled. Ask the client first.",
   "Left out": "This confirmed point is missing from the draft.",
@@ -124,7 +126,9 @@ export default function PromisePanel({
             {provider ? provider + " + rules" : "Partial · Local rules"} ·
             Review each match. Use the list to correct a pairing.
           </p>
-          {!rows.some((r) => r.draftQuote) && (
+          {!rows.some(
+            (r) => r.draftQuote && r.label !== "Check this yourself",
+          ) && (
             <p role="status">
               No draft claims recognised. Check the whole reply manually.
             </p>

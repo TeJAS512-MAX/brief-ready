@@ -18,6 +18,8 @@ import {
   background,
   qualifier,
   correction,
+  ruleText,
+  bareAmount,
 } from "./rules";
 export function context(text: string, start: number) {
   const left = text.slice(0, start).split(split).at(-1) ?? "";
@@ -69,10 +71,18 @@ export function verify(
         (/[\p{L}\d]/u.test(q.at(-1)!) && /[\p{L}\d]/u.test(text[end] ?? ""))
       )
         continue;
-      const { clause, next, full } = context(text, start);
+      const { clause: rawClause, next, full } = context(text, start);
+      const clause = ruleText(rawClause);
       if (injection.test(full)) continue;
-      const topic = topicFor(s),
+      const currencyMissing = s.category === "constraint" && bareAmount.test(q);
+      if (
+        currencyMissing &&
+        !/\bbudget\s*(?:is|of|:|=)?\s*$/i.test(text.slice(0, start))
+      )
+        continue;
+      const topic = currencyMissing ? "budget" : topicFor(s),
         reasons: string[] = [];
+      if (currencyMissing) reasons.push("Confirm the currency");
       const excluded = negative.test(clause);
       if (topic === "date" && invalidDate(q))
         reasons.push("Check the calendar date");
@@ -99,8 +109,8 @@ export function verify(
       if (vague.test(q)) reasons.push("Vague wording");
       if (foreign) reasons.push("Needs translation");
       const changed =
-        takeback.test(full) ||
-        takeback.test(next) ||
+        takeback.test(ruleText(full)) ||
+        takeback.test(ruleText(next)) ||
         /^\s*(?:do not|don['’]t|never)\s+(?:include|add|build)\s+(?:that|it)\b/i.test(
           next,
         );

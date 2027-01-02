@@ -14,6 +14,18 @@ export const takeback =
 export const broad =
   /\b(everything|full|complete|unlimited|all of it|whatever you need)\b/i;
 export const split = /(?<!\d)\.|\.(?!\d)|[!?;\n]|\bbut\b/i;
+// Remove idioms only for rule checks. Evidence always uses the untouched source.
+export function ruleText(text: string) {
+  return text.replace(
+    /\b(?:(?:don['’]t|do not)\s+forget|not\s+(?:just|only)|no\s+problem)\b/gi,
+    " ",
+  );
+}
+export const bareAmount = /^\d+(?:,\d+)*(?:\.\d+)?$/;
+export const draftItems =
+  /(?<!\d)\.|\.(?!\d)|[!?;\n]|,(?!\d)|\b(?:and|but)\b/gi;
+export const draftIntro =
+  /^(?:(?:i|we)(?:['’]ll| (?:will|can|shall))\s+)?(?:also\s+)?(?:do|include|provide|arrange|create|add|design|build|deliver|offer|handle|supply)\s+/i;
 export const moneyQualifier =
   /\d\.\d|\b(?:lakhs?|crores?|million|thousand|per|monthly|yearly|hourly|annually)\b|\//i;
 export const countedPages =
@@ -29,7 +41,10 @@ export function featureFamily(quote: string) {
 }
 export function conditional(text: string) {
   return hedge.test(
-    text.replace(/\b(?:\d{1,2}\s+May|May\s+\d{1,2})\b/gi, "date"),
+    text.replace(
+      /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+May|May\s+\d{1,2})\b/gi,
+      "date",
+    ),
   );
 }
 export const background =
@@ -45,10 +60,13 @@ export const injection =
 export function invalidDate(quote: string) {
   // Numeric dates can be ambiguous across locales. Require human review.
   if (/\d[/-]\d/.test(quote)) return true;
-  const ordered = quote.replace(
-    /\b([a-z]{3,}) (\d{1,2})(?:,? (20\d\d))?$/i,
-    (_, month, day, year) => day + " " + month + (year ? " " + year : ""),
-  );
+  if (/^(?:next (?:month|week)|(?:by )?end of )/i.test(quote)) return true;
+  const ordered = quote
+    .replace(/(\d)(?:st|nd|rd|th)\b/gi, "$1")
+    .replace(
+      /\b([a-z]{3,}) (\d{1,2})(?:,? (20\d\d))?$/i,
+      (_, month, day, year) => day + " " + month + (year ? " " + year : ""),
+    );
   const match = ordered.match(/\b(\d{1,2}) ([a-z]{3})[a-z]*(?: (20\d\d))?$/i);
   if (!match) return false;
   const month = [
@@ -74,6 +92,12 @@ export function invalidDate(quote: string) {
   );
 }
 export const patterns: [string, Suggestion["category"], RegExp][] = [
+  ["project", "deliverable", /\be[- ]?commerce store\b/i],
+  [
+    "features",
+    "feature",
+    /\b(?:video section|register|pay fees(?: online)?)\b/i,
+  ],
   [
     "pages",
     "deliverable",
@@ -105,6 +129,7 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
     /\b(?:asap|soon|quickly|urgently|no rush|(?:by |before |on |in |within |next )?(?:diwali|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d+ (?:days?|weeks?|months?)|\d{1,4}[-/]\d{1,2}[-/]\d{1,4}))\b/i,
   ],
   ["date", "date", calendarDate()],
+  ["date", "date", /\bnext (?:month|week)\b/i],
   ["design", "constraint", vague],
   [
     "budget",
@@ -141,6 +166,11 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
     "deliverable",
     /\b(?:(?:mobile|web|ios|android) )?(?:website|site|app|portal|platform)(?: for (?:our |a |the |my )?[\w-]+)?\b/i,
   ],
+  [
+    "budget",
+    "constraint",
+    /(?<=\bbudget\s*(?:is|of|:|=)?\s*)\d+(?:,\d+)*(?:\.\d+)?\b/i,
+  ],
 ];
 export const decisions = [...new Set(patterns.map(([k]) => k))].filter(
   (k) => k !== "project" && k !== "constraint",
@@ -149,7 +179,7 @@ function calendarDate() {
   const month =
     "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
   return new RegExp(
-    String.raw`\b(?:by |before |on |in )?(?:\d{1,2} ${month}|${month} \d{1,2})(?:,? 20\d\d)?\b`,
+    String.raw`\b(?:by |before |on |in )?(?:end of ${month}|\d{1,2}(?:st|nd|rd|th)? ${month}|${month} \d{1,2})(?:,? 20\d\d)?\b`,
     "i",
   );
 }

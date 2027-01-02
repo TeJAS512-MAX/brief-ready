@@ -47,8 +47,8 @@ npm run test:e2e
 
 The end-to-end test starts the production build. To use an installed Chrome instead of downloading Chromium, set PLAYWRIGHT_CHANNEL to chrome. For a normal production start use npm start after building.
 
-Local verification covers 170 Vitest tests across thirteen files, strict type checking, the Next.js production build and eight Playwright journeys in Chrome. They exercise keyboard focus, blocked storage, offline recovery, opt-in masking, stale question lists, inert markup, the event example, phone clipboard contents for all outputs, speaker selection, five promise labels, reload, reply history, coverage, previous edits, data deletion and width checks at 320, 390, 768 and 1280 pixels. No live key is required for automated tests.
+Local verification covers 206 Vitest tests across fourteen files, strict type checking, the Next.js production build and nine Playwright journeys in Chrome. They exercise keyboard focus, blocked storage, offline recovery, opt-in masking, stale question lists, inert markup, the event example, phone clipboard contents for all outputs, speaker selection, five promise labels, reload, reply history, coverage, previous edits, data deletion and width checks at 320, 390, 768 and 1280 pixels. No live key is required for automated tests.
 
 ## AI assistance and assets
 
-OpenAI Codex assisted with implementation, design, testing, debugging and documentation. OpenAI is the primary optional runtime provider for extraction and pairing. Google Gemini is the backup. Provider tests use simulated responses and require no credentials. Manrope and Fraunces font licences are included under public/fonts.
+Anthropic Claude helped with the Round 1 plan and build specification. OpenAI Codex assisted with implementation, design, testing, debugging and documentation. The Round 1 plan proposed Gemini as the only model. The build changed to OpenAI as the optional primary provider for both analysis and draft pairing, with Google Gemini as backup. Local rules work without either provider. Provider tests use simulated responses and require no credentials. Manrope and Fraunces font licences are included under public/fonts.
