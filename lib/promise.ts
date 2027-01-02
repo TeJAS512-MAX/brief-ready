@@ -9,6 +9,7 @@ import {
   split,
   draftItems,
   draftIntro,
+  greeting,
   ruleText,
 } from "./rules";
 import { redact } from "./redact";
@@ -43,7 +44,8 @@ function unmatched(draft: string, known: Claim[]): Claim[] {
       !covered &&
       /\p{L}/u.test(quote) &&
       (boundaries.length || /\s/.test(raw)) &&
-      !/^(?:website|site|app|hi|hello|thanks|thank you|ok|sure|upi|call|phone|email|contact|reach me)$/i.test(
+      !greeting.test(quote) &&
+      !/^(?:website|site|app|ok|sure|upi|call|phone|email|contact|reach me)$/i.test(
         quote,
       )
     ) {
@@ -96,6 +98,7 @@ export function compare(
   for (const { draftQuote: q } of pairs) {
     if (
       !q?.trim() ||
+      greeting.test(q.trim()) ||
       split.test(q) ||
       /\band\b/i.test(q) ||
       !draft.includes(q) ||

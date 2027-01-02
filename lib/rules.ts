@@ -18,10 +18,14 @@ export const broad =
 export const split = /(?<!\d)\.|\.(?!\d)|[!?;\n]|\bbut\b/i;
 // Remove idioms only for rule checks. Evidence always uses the untouched source.
 export function ruleText(text: string) {
-  return text.replace(
-    /\b(?:(?:don['’]t|do not)\s+forget|not\s+(?:just|only)|no\s+problem)\b/gi,
-    " ",
-  );
+  return text
+    .replace(/\b(?:can['’]t|cannot|can not)\s+launch\s+without\b/gi, "requires")
+    .replace(/\bwhy\s+not\b/gi, "maybe")
+    .replace(/\b(?:not|no)\s+more\s+than\s+(?=[₹$€£]?\s*\d)/gi, "up to ")
+    .replace(
+      /\b(?:(?:don['’]t|do not)\s+forget|not\s+(?:just|only)|no\s+problem)\b/gi,
+      " ",
+    );
 }
 export const bareAmount = /^\d+(?:,\d+)*(?:\.\d+)?$/;
 export const accessLimit =
@@ -42,6 +46,8 @@ export const creativeRequest =
   /\b(?:build|make|create|deliver|design|need|want|prepare|produce|develop|provide)\b/i;
 export const draftItems =
   /(?<!\d)\.|\.(?!\d)|[!?;\n]|,(?!\d)|\b(?:and|but|plus|including|with)\b|\s[+&]\s/gi;
+export const greeting =
+  /^(?:hi|hello|hey|(?:thanks|thank you)(?:\s+for\s+(?:reaching out|getting in touch))?)[.!]?$/i;
 export const draftIntro =
   /^(?:(?:i|we)(?:['’]ll| (?:will|can|shall))\s+)?(?:also\s+)?(?:do|include|provide|arrange|create|add|design|build|deliver|offer|handle|supply)\s+/i;
 export const moneyQualifier =
@@ -141,6 +147,7 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
     /\b(?:landing |home |menu )?page in (?:English|Kannada|Hindi|Tamil|Telugu|Malayalam|Marathi|French|Spanish)(?: and (?:English|Kannada|Hindi|Tamil|Telugu|Malayalam|Marathi|French|Spanish))?\b/i,
   ],
   ["features", "feature", /\bsignup\b/i],
+  ["features", "feature", /\bbook (?:(?:an|the) )?appointments?\b/i],
   [
     "features",
     "feature",
@@ -186,6 +193,11 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
   ["date", "date", /\bnext (?:month|week)\b/i],
   ["design", "constraint", vague],
   ["budget", "constraint", zeroBudget],
+  [
+    "budget",
+    "constraint",
+    /\b(?:not|no) more than (?:[₹$€£]\s*\d+(?:,\d+)*(?:\.\d+)?k?|\d+(?:,\d+)*(?:\.\d+)?\s*(?:k|lakhs?|rupees|dollars|inr|usd))\b/i,
+  ],
   [
     "budget",
     "constraint",
