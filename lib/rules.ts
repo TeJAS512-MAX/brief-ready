@@ -10,7 +10,9 @@ export const negative =
 export const vague =
   /\b(modern|simple|nice|clean|good|fast|asap|soon|quickly|urgently|professional|user[ -]friendly|like amazon)\b/i;
 export const takeback =
-  /\b(actually|instead|forget|drop|leave it|scrap|cancel)\b/i;
+  /\b(actually|instead|forget|drop|leave it|scrap|cancel|scratch that|changed (?:my|our) mind(?:s)?|never mind|decided against|no longer|remove (?:it|that))\b/i;
+export const withdrawal =
+  /\b(?:scratch that|changed (?:my|our) mind(?:s)?|never mind|decided against (?:it|that)|no longer (?:want|need) (?:it|that)|remove (?:it|that))\b/i;
 export const broad =
   /\b(everything|full|complete|unlimited|all of it|whatever you need)\b/i;
 export const split = /(?<!\d)\.|\.(?!\d)|[!?;\n]|\bbut\b/i;
@@ -23,7 +25,7 @@ export function ruleText(text: string) {
 }
 export const bareAmount = /^\d+(?:,\d+)*(?:\.\d+)?$/;
 export const draftItems =
-  /(?<!\d)\.|\.(?!\d)|[!?;\n]|,(?!\d)|\b(?:and|but)\b/gi;
+  /(?<!\d)\.|\.(?!\d)|[!?;\n]|,(?!\d)|\b(?:and|but|plus|including|with)\b|\s[+&]\s/gi;
 export const draftIntro =
   /^(?:(?:i|we)(?:['’]ll| (?:will|can|shall))\s+)?(?:also\s+)?(?:do|include|provide|arrange|create|add|design|build|deliver|offer|handle|supply)\s+/i;
 export const moneyQualifier =
@@ -39,19 +41,32 @@ export function featureFamily(quote: string) {
   if (/^(?:online ordering|order online|ordering)$/.test(q)) return "ordering";
   return q;
 }
+export function relatedFeatures(a: string, b: string) {
+  if (featureFamily(a) !== featureFamily(b)) return false;
+  const kind = (s: string) =>
+    s
+      .match(
+        /\b(booking|contact|registration|feedback|application) forms?$/i,
+      )?.[1]
+      .toLowerCase();
+  return !kind(a) || !kind(b) || kind(a) === kind(b);
+}
 export function conditional(text: string) {
-  return hedge.test(
-    text.replace(
-      /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+May|May\s+\d{1,2})\b/gi,
-      "date",
-    ),
+  return (
+    /\botherwise\b/i.test(text) ||
+    hedge.test(
+      text.replace(
+        /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+May|May\s+\d{1,2})\b/gi,
+        "date",
+      ),
+    )
   );
 }
 export const background =
   /\b(old|existing|current|previous|currently|already|used to|previously|had|paid|spent|last (?:site|app|website|project)|or|either|considering|example|for instance|thinking of|consider|possibly|unsure|tbd)\b/i;
 // A new qualifier can start a separate requirement within one sentence.
 export const qualifier =
-  /,\s*not\s+(?!(?:sure|yet|decided)\b)|\s+(?:with no\s+|without\s+(?!(?:delay|fail)\b)|and\s+(?:maybe|perhaps|possibly|no|skip|exclude)\s+)/i;
+  /,\s*(?:maybe|perhaps|possibly)\s+|,\s*not\s+(?!(?:sure|yet|decided)\b)|\s+(?:with no\s+|without\s+(?!(?:delay|fail)\b)|and\s+(?:maybe|perhaps|possibly|no|skip|exclude)\s+)/i;
 export const correction = /,\s*(?=(?:just|only)\s+)/i;
 export const heading =
   /^(?:budget|price|cost|deadline|date|launch(?: date)?|timeline|scope|requirements?|features?|pages?|content|design|hosting|revisions?|responsibilities|sign[- ]off|project|notes?|deliverables?|description|goal|platform|style|payment|contact|email|phone|priority)$/i;
@@ -92,6 +107,11 @@ export function invalidDate(quote: string) {
   );
 }
 export const patterns: [string, Suggestion["category"], RegExp][] = [
+  [
+    "features",
+    "feature",
+    /\b(?:booking|registration|feedback|application) forms?\b/i,
+  ],
   ["project", "deliverable", /\be[- ]?commerce store\b/i],
   [
     "features",

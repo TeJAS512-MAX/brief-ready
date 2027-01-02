@@ -1,7 +1,14 @@
 import { z } from "zod";
 import { point, type Point } from "./schema";
 import { extract, reconcile } from "./verify";
-import { conditional, negative, vague, normalized, takeback } from "./rules";
+import {
+  conditional,
+  negative,
+  vague,
+  normalized,
+  takeback,
+  withdrawal,
+} from "./rules";
 const list = z.object({
   code: z.string(),
   questions: z.array(
@@ -109,6 +116,7 @@ export function reply(
           const conflict =
             qualified ||
             point.reportedByUser ||
+            point.reasons.includes("Marked not sure") ||
             point.reasons.includes("Conflicting messages") ||
             (point.status !== "unclear" && point.status !== status);
           if (conflict || point.status !== status) point.checked = false;
@@ -118,6 +126,7 @@ export function reply(
             { sourceId, start, end: start + raw.length },
           ];
           point.status = conflict ? "unclear" : status;
+          if (conflict) delete point.value;
           point.reasons = conflict ? ["Conflicting messages"] : [];
           used++;
           continue;
@@ -125,15 +134,15 @@ export function reply(
       }
       if (
         !extra.length &&
-        takeback.test(raw) &&
-        /\b(it|that|everything|all)\b/i.test(raw)
+        (withdrawal.test(raw) ||
+          (takeback.test(raw) && /\b(it|that|everything|all)\b/i.test(raw)))
       ) {
         for (const point of points) {
           if (point.status !== "confirmed") continue;
           point.status = "unclear";
           point.checked = false;
           point.reasons = ["Possible change of mind"];
-          point.history = [...point.history, raw];
+          point.history = [...point.history, (prefix + raw).trim()];
           used++;
         }
       }

@@ -5,7 +5,7 @@ import {
   invalidDate,
   split,
   conditional,
-  featureFamily,
+  relatedFeatures,
   countedPages,
   moneyQualifier,
   vague,
@@ -168,8 +168,7 @@ export function reconcile(points: Point[]) {
           countedPages.test(q.quote) &&
           different) ||
         ((!different ||
-          (p.topic === "features" &&
-            featureFamily(p.quote) === featureFamily(q.quote))) &&
+          (p.topic === "features" && relatedFeatures(p.quote, q.quote))) &&
           ((p.status === "excluded") !== (q.status === "excluded") ||
             p.reasons.includes("Possible change of mind") ||
             q.reasons.includes("Possible change of mind")))

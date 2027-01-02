@@ -3,7 +3,7 @@ import { coverage, type Gap } from "../lib/coverage";
 import { speakers, clientText, sentences, unsure } from "../lib/review";
 import PromisePanel from "./PromisePanel";
 import { round, reply, saved, type Round } from "../lib/reply";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { bakery } from "../lib/rules";
 import { redact } from "../lib/redact";
 import { extract, missing } from "../lib/verify";
@@ -60,6 +60,15 @@ export default function Home() {
   const [filter, setFilter] = useState("all");
   const [focus, setFocus] = useState("");
   const [notice, setNotice] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [manualCopy, setManualCopy] = useState("");
+  useEffect(() => {
+    if (!manualCopy || !dialog.current) return;
+    dialog.current.showModal();
+    const field = dialog.current.querySelector("textarea");
+    field?.focus();
+    field?.select();
+  }, [manualCopy]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 4500);
@@ -242,7 +251,8 @@ export default function Home() {
       await navigator.clipboard.writeText(text);
       setNotice("Copied to clipboard");
     } catch {
-      setNotice("Clipboard blocked. Select the text and copy it manually.");
+      setNotice("");
+      setManualCopy(text);
     }
   }
   function jump(id: string, target: string) {
@@ -609,7 +619,7 @@ export default function Home() {
               </p>
               <textarea
                 aria-label="Client reply"
-                maxLength={4000}
+                aria-invalid={replyText.length > 4000}
                 value={replyText}
                 onChange={(e) => {
                   setSpeaker("");
@@ -617,6 +627,12 @@ export default function Home() {
                 }}
                 placeholder="1B, 2A, 3 = 25 Oct"
               />
+              {replyText.length > 4000 && (
+                <p role="alert">
+                  This reply exceeds 4,000 characters. Shorten it before
+                  applying.
+                </p>
+              )}
               {replyNames.length > 1 && (
                 <label>
                   Which side is the client?
@@ -634,7 +650,7 @@ export default function Home() {
               )}
               <button
                 className="primary"
-                disabled={!answer.trim()}
+                disabled={!answer.trim() || replyText.length > 4000}
                 onClick={applyReply}
               >
                 Apply reply
@@ -851,6 +867,30 @@ export default function Home() {
           Review each line before sharing. BriefReady never sends messages for
           you.
         </footer>
+        <dialog
+          className="copy-window"
+          ref={dialog}
+          aria-labelledby="copy-title"
+          onClose={() => setManualCopy("")}
+        >
+          {manualCopy && (
+            <>
+              <h2 id="copy-title">Copy manually</h2>
+              <p>
+                Clipboard access is blocked. Copy the selected text using your
+                keyboard or device menu.
+              </p>
+              <textarea
+                readOnly
+                aria-label="Text to copy manually"
+                value={manualCopy}
+              />
+              <form method="dialog">
+                <button className="primary">Close copy window</button>
+              </form>
+            </>
+          )}
+        </dialog>
         <div className="toast" role="status">
           {notice}
         </div>

@@ -2,7 +2,7 @@ export function redact(source: string) {
   const map = new Map<string, string>();
   const ranges: { start: number; end: number }[] = [];
   const pattern =
-    /[\w.+-]+@[\w.-]+\.[a-z]{2,}|[\w.+-]+@[a-z][\w-]*|(?<!\d)(?:(?:\+?91[ .-]?|0)?[6-9]\d{4}[ .-]?\d{5}|\+?\d(?:[ ().-]*\d){8,14})(?!\d)/gi;
+    /[\p{L}\p{M}\d_.'’+-]+@[\p{L}\d_.-]+\.[a-z]{2,}|[\p{L}\p{M}\d_.'’+-]+@[\p{L}\d][\w-]*|(?<!\d)\+?\d(?:[ \t\u00a0\u202f().–‑-]*\d){8,14}(?!\d)/giu;
   const text = source.replace(pattern, (value, start: number) => {
     ranges.push({ start, end: start + value.length });
     const type = value.includes("@")

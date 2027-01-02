@@ -279,3 +279,69 @@ test("manual draft checks and a named reply survive a fresh bakery review", asyn
     /₹20,000/,
   );
 });
+test("manual clipboard recovery preserves question codes and draft warnings", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async () => {
+          throw Error("blocked");
+        },
+      },
+    }),
+  );
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Copy questions").click();
+  const box = page.getByLabel("Text to copy manually");
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue(/^Q[A-Z0-9]+\n1\./);
+  await button("Close copy window").click();
+  await page.getByLabel("brief", { exact: true }).fill("My edits");
+  await button("Copy brief").click();
+  await expect(box).toHaveValue("Draft, not checked · Your edits\nMy edits");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+});
+test("overlong drafts explain why Promise Check is disabled", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Draft reply", { exact: true }).fill("x".repeat(4001));
+  await expect(
+    page.getByRole("button", { name: "Check promises" }),
+  ).toBeDisabled();
+  await expect(page.locator("#promise")).toContainText("Remove 1 character");
+});
+test("reply retraction removes a reviewed task and preserves source text", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /New request/ }).click();
+  await page.getByLabel("Client request", { exact: true }).fill("Add a blog.");
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  await page.getByLabel("Checked blog").check();
+  await page
+    .getByLabel("Client reply", { exact: true })
+    .fill("Wait, scratch that.");
+  await page.getByRole("button", { name: "Apply reply" }).click();
+  await expect(page.getByLabel("checklist", { exact: true })).toHaveValue("");
+  await page.reload();
+  await page.locator("article summary").filter({ hasText: "History" }).click();
+  await expect(page.locator("article")).toContainText("Wait, scratch that.");
+});
+test("long replies remain editable instead of being silently truncated", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const field = page.getByLabel("Client reply", { exact: true });
+  const text = "a".repeat(4001);
+  await field.fill(text);
+  await expect(field).toHaveValue(text);
+  await expect(
+    page.getByRole("button", { name: "Apply reply" }),
+  ).toBeDisabled();
+  await expect(page.getByText(/This reply exceeds/)).toBeVisible();
+});

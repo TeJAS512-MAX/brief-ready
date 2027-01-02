@@ -88,6 +88,7 @@ export default function PromisePanel({
       </p>
       <textarea
         aria-label="Draft reply"
+        aria-invalid={draft.length > 4000}
         value={draft}
         disabled={busy}
         onChange={(e) => {
@@ -95,6 +96,13 @@ export default function PromisePanel({
           setPairs(null);
         }}
       />
+      {draft.length > 4000 && (
+        <p role="alert">
+          Remove {draft.length - 4000} character
+          {draft.length === 4001 ? "" : "s"} to stay within the 4,000 character
+          limit.
+        </p>
+      )}
       <label>
         <input
           type="checkbox"

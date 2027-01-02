@@ -57,7 +57,7 @@ Try “Build a modern website quickly” in New request. The first version misse
 
 | Build and Finish evidence | How to verify |
 | --- | --- |
-| Core workflow and completeness | [Event cases](tests/rubric.test.ts) and [nine browser journeys](tests/journey.spec.ts) cover paste, review, copy, reply and deletion. |
+| Core workflow and completeness | [Event cases](tests/rubric.test.ts) and [thirteen browser journeys](tests/journey.spec.ts) cover paste, review, copy, reply and deletion. |
 | Technical decisions | The browser masks contacts and keeps the source. Optional server calls use Zod and provider limits. Exact quote offsets and clause rules determine labels. Templates and manual decisions control exports. |
 | Three improvements | [Promise Check](lib/promise.ts) compares draft claims, [Coverage Check](lib/coverage.ts) surfaces unmatched text and [Reply by Number](lib/reply.ts) preserves earlier decisions. |
 | Reliability | The first event-specific run failed 14 of 17 checks. The final run passed all 17 including ambiguous counts, ownership, dates and mobile constraints. These are development cases. |
@@ -89,3 +89,17 @@ Try “I will also do social media marketing and logo design.” Each item gets 
 The bakery reply “online ordering yes, budget is ₹20,000” updates the original ordering point and records a separate budget. Bare “yes” remains unresolved. A number without a currency after “budget” is quoted and left open. Relative dates such as “next month” still require an exact day.
 
 The plan proposed Gemini. The submitted implementation tries OpenAI first when the user opts in, then falls back to Gemini. The public verification used local rules. The first repository commit is dated 1 January 2027 at 17:40:58 IST. The earlier prototype remains in legacy for transparency and is excluded from the production upload. Only the organisers can confirm how their build window applies.
+
+## Release audit
+
+The [27 regression cases](tests/weaknesses.test.ts) cover retractions, separate form types, conditional language, compound promises, contact masking and conflicting replies. Twenty-six failed before the fixes. All 27 passed afterwards. They are deliberately difficult development examples, so the count is not a field accuracy estimate.
+
+| Area | Reproducible check | Remaining risk |
+| --- | --- | --- |
+| Commitment | “Add a blog. Wait, scratch that.” removes the task. “Otherwise a contact form” stays unclear. | An indirect retraction can reopen multiple decisions. Check the history. |
+| Similar features | “A booking form. No contact form.” keeps only the booking form. | The form list covers common types. Check custom names. |
+| Draft | “Login plus logo design” flags logo design separately. | Unusual connectors and implied work may escape detection. |
+| Privacy | Mask phone numbers with tabs, nonbreaking spaces or dashes and emails with apostrophes. | Contact masking is heuristic. Remove names and secrets before pasting. Browser storage is local and unencrypted. |
+| Recovery | Deny clipboard access and copy the selected text in the dialog. Paste a reply longer than 4,000 characters and shorten it without losing the original. | Browsers may also restrict storage. Copy your work before leaving. |
+
+The dependency audit returned no known vulnerabilities in the installed dependency tree. This is a package check only. Independent usability testing, a formal accessibility audit and production AI verification remain outstanding.

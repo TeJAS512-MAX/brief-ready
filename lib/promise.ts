@@ -16,23 +16,36 @@ type Claim = { start: number; quote: string; manual?: boolean };
 function unmatched(draft: string, known: Claim[]): Claim[] {
   const result: Claim[] = [];
   const contacts = redact(draft).ranges;
-  const boundaries = [...draft.matchAll(draftItems)];
+  // Treat private contact spans as separators, preserving source offsets.
+  const boundaries = [...draft.matchAll(draftItems)].filter(
+    (m) => !contacts.some((c) => c.start <= m.index && m.index < c.end),
+  );
+  const breaks = [
+    ...boundaries.map((m) => ({ start: m.index, end: m.index + m[0].length })),
+    ...contacts,
+  ].sort((a, b) => a.start - b.start);
   let from = 0;
-  for (const separator of [...boundaries, { index: draft.length, 0: "" }]) {
-    const end = separator.index;
+  for (const separator of [
+    ...breaks,
+    { start: draft.length, end: draft.length },
+  ]) {
+    const end = separator.start;
     const part = draft.slice(from, end);
     const raw = part.trim();
-    const quote = raw.replace(draftIntro, "").trim();
+    const quote = raw
+      .replace(draftIntro, "")
+      .trim()
+      .replace(/\s+(?:to|via|at|on|for)$/i, "");
     const covered = known.some(
       (c) => c.start < end && c.start + c.quote.length > from,
     );
-    const containsContact = contacts.some((c) => c.start < end && c.end > from);
     if (
       !covered &&
-      !containsContact &&
       /\p{L}/u.test(quote) &&
       (boundaries.length || /\s/.test(raw)) &&
-      !/^(?:website|site|app|hi|hello|thanks|thank you|ok|sure)$/i.test(quote)
+      !/^(?:website|site|app|hi|hello|thanks|thank you|ok|sure|upi|call|phone|email|contact|reach me)$/i.test(
+        quote,
+      )
     ) {
       result.push({
         quote,
@@ -40,7 +53,7 @@ function unmatched(draft: string, known: Claim[]): Claim[] {
         manual: true,
       });
     }
-    from = end + separator[0].length;
+    from = separator.end;
   }
   return result;
 }
