@@ -117,6 +117,8 @@ export function reply(
             qualified ||
             point.reportedByUser ||
             point.reasons.includes("Marked not sure") ||
+            (status === "confirmed" &&
+              point.reasons.includes("Check which phase this belongs to")) ||
             point.reasons.includes("Conflicting messages") ||
             (point.status !== "unclear" && point.status !== status);
           if (conflict || point.status !== status) point.checked = false;

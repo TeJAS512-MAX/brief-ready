@@ -81,7 +81,11 @@ export function compare(
   const seen = new Set<string>();
   const claims: Claim[] = extract(draft)
     .filter((p) => p.topic !== "project")
-    .map((p) => ({ start: p.start, quote: p.quote }));
+    .map((p) => ({
+      start: p.start,
+      quote: p.quote,
+      manual: p.topic === "creative deliverable",
+    }));
   for (const m of draft.matchAll(new RegExp(broad.source, "gi")))
     if (
       !claims.some(

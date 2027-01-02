@@ -24,6 +24,22 @@ export function ruleText(text: string) {
   );
 }
 export const bareAmount = /^\d+(?:,\d+)*(?:\.\d+)?$/;
+export const accessLimit =
+  /\bonly (?:work for|available to|for) (?:existing |verified |registered |paying )?(?:customers|members|users|students|staff|admins|employees)\b/i;
+export const formRecipient =
+  /\b(?:send|forward|email) (?:form )?(?:submissions|enquiries|inquiries|responses) to (?:our |the |my )?(?:manager|admin|owner|sales team|support team)\b/i;
+export const zeroBudget =
+  /\b(?:budget (?:is |of )?zero|zero budget|no budget)\b/i;
+export const referenceOnly =
+  /\b(?:competitors?|rivals?|another (?:app|site|company)|other (?:agency|bidder)|sample site)\b/i;
+export const laterPhase =
+  /\b(?:phase (?:two|three|2|3|ii|iii)|(?:next|future|later) (?:phase|release|version)|after launch|not for launch)\b/i;
+export const alternative =
+  /\b(?:with (?:and|or) without|with\s*\/\s*without|price both options)\b/i;
+export const referencePrice =
+  /\b(?:quoted|offered|bidder|estimate from|last (?:week|month|year)|(?:hosting|domain|ads?|maintenance) (?:only|costs?|fees?)|(?:on|for) (?:the )?(?:hosting|domain|ads?|maintenance))\b/i;
+export const creativeRequest =
+  /\b(?:build|make|create|deliver|design|need|want|prepare|produce|develop|provide)\b/i;
 export const draftItems =
   /(?<!\d)\.|\.(?!\d)|[!?;\n]|,(?!\d)|\b(?:and|but|plus|including|with)\b|\s[+&]\s/gi;
 export const draftIntro =
@@ -66,7 +82,7 @@ export const background =
   /\b(old|existing|current|previous|currently|already|used to|previously|had|paid|spent|last (?:site|app|website|project)|or|either|considering|example|for instance|thinking of|consider|possibly|unsure|tbd)\b/i;
 // A new qualifier can start a separate requirement within one sentence.
 export const qualifier =
-  /,\s*(?:maybe|perhaps|possibly)\s+|,\s*not\s+(?!(?:sure|yet|decided)\b)|\s+(?:with no\s+|without\s+(?!(?:delay|fail)\b)|and\s+(?:maybe|perhaps|possibly|no|skip|exclude)\s+)/i;
+  /,\s*(?:maybe|perhaps|possibly|no|skip|exclude)\s+|,\s*not\s+(?!(?:sure|yet|decided)\b)|\s+(?:with no\s+|without\s+(?!(?:delay|fail)\b)|and\s+(?:maybe|perhaps|possibly|no|skip|exclude)\s+)/i;
 export const correction = /,\s*(?=(?:just|only)\s+)/i;
 export const heading =
   /^(?:budget|price|cost|deadline|date|launch(?: date)?|timeline|scope|requirements?|features?|pages?|content|design|hosting|revisions?|responsibilities|sign[- ]off|project|notes?|deliverables?|description|goal|platform|style|payment|contact|email|phone|priority)$/i;
@@ -107,6 +123,24 @@ export function invalidDate(quote: string) {
   );
 }
 export const patterns: [string, Suggestion["category"], RegExp][] = [
+  ["constraint", "constraint", accessLimit],
+  ["constraint", "constraint", formRecipient],
+  [
+    "creative deliverable",
+    "deliverable",
+    /\b(?:logo(?: design)?|brand (?:guide|guidelines)|(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]slide )?(?:pitch deck|presentation)|wireframes?(?: for (?:the |a |an )?(?:mobile app|web app|website|app|site))?)\b/i,
+  ],
+  [
+    "definition of done",
+    "constraint",
+    /\b(?:done means|success means|complete when|acceptance criteria:)\s+[^.!?;\n]+/i,
+  ],
+  [
+    "pages",
+    "deliverable",
+    /\b(?:landing |home |menu )?page in (?:English|Kannada|Hindi|Tamil|Telugu|Malayalam|Marathi|French|Spanish)(?: and (?:English|Kannada|Hindi|Tamil|Telugu|Malayalam|Marathi|French|Spanish))?\b/i,
+  ],
+  ["features", "feature", /\bsignup\b/i],
   [
     "features",
     "feature",
@@ -151,6 +185,7 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
   ["date", "date", calendarDate()],
   ["date", "date", /\bnext (?:month|week)\b/i],
   ["design", "constraint", vague],
+  ["budget", "constraint", zeroBudget],
   [
     "budget",
     "constraint",
@@ -193,7 +228,7 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
   ],
 ];
 export const decisions = [...new Set(patterns.map(([k]) => k))].filter(
-  (k) => k !== "project" && k !== "constraint",
+  (k) => !["project", "constraint", "creative deliverable"].includes(k),
 );
 function calendarDate() {
   const month =

@@ -20,6 +20,14 @@ import {
   correction,
   ruleText,
   bareAmount,
+  accessLimit,
+  formRecipient,
+  zeroBudget,
+  referenceOnly,
+  referencePrice,
+  creativeRequest,
+  laterPhase,
+  alternative,
 } from "./rules";
 export function context(text: string, start: number) {
   const left = text.slice(0, start).split(split).at(-1) ?? "";
@@ -83,7 +91,32 @@ export function verify(
       const topic = currencyMissing ? "budget" : topicFor(s),
         reasons: string[] = [];
       if (currencyMissing) reasons.push("Confirm the currency");
-      const excluded = negative.test(clause);
+      const deferred = laterPhase.test(clause);
+      const pricingOptions = alternative.test(full);
+      const excluded =
+        negative.test(clause.replace(zeroBudget, "")) &&
+        !pricingOptions &&
+        !deferred;
+      if (zeroBudget.test(q))
+        reasons.push("Clarify whether funding is available");
+      if (pricingOptions) reasons.push("Client is comparing options");
+      if (deferred) reasons.push("Check which phase this belongs to");
+      if (referenceOnly.test(full)) reasons.push("Reference example");
+      if (topic === "budget" && referencePrice.test(full))
+        reasons.push("Check what this amount covers");
+      if (
+        topic === "creative deliverable" &&
+        (!creativeRequest.test(clause) ||
+          /\b(?:supply|send|use|provide|have|our existing|our own)\b/i.test(
+            clause,
+          ))
+      )
+        reasons.push("Check whether this is an input or a deliverable");
+      if (
+        /\breplac(?:e|ing)\b[^.!?;]*$/i.test(text.slice(0, start)) &&
+        /\bwith\b/i.test(text.slice(end).split(split)[0])
+      )
+        reasons.push("Check what is being replaced");
       if (topic === "date" && invalidDate(q))
         reasons.push("Check the calendar date");
       if (
@@ -104,7 +137,7 @@ export function verify(
       if (conditional(clause)) reasons.push("Conditional wording");
       if (topic === "budget" && moneyQualifier.test(q))
         reasons.push("Confirm the full amount and billing period");
-      if (background.test(full))
+      if (background.test(full.replace(accessLimit, "")))
         reasons.push("Check whether this is a request or an example");
       if (vague.test(q)) reasons.push("Vague wording");
       if (foreign) reasons.push("Needs translation");
@@ -170,6 +203,9 @@ export function reconcile(points: Point[]) {
         ((!different ||
           (p.topic === "features" && relatedFeatures(p.quote, q.quote))) &&
           ((p.status === "excluded") !== (q.status === "excluded") ||
+            (different === false &&
+              p.reasons.includes("Check which phase this belongs to") !==
+                q.reasons.includes("Check which phase this belongs to")) ||
             p.reasons.includes("Possible change of mind") ||
             q.reasons.includes("Possible change of mind")))
       ) {
@@ -211,14 +247,37 @@ export function extract(
     }
   return reconcile([...known, ...proposed]).sort((a, b) => a.start - b.start);
 }
+export function creativeOnly(points: Point[]) {
+  return (
+    points.some(
+      (p) => p.topic === "creative deliverable" && p.status !== "excluded",
+    ) &&
+    !points.some(
+      (p) =>
+        ["project", "pages", "features"].includes(p.topic) &&
+        p.status !== "excluded",
+    )
+  );
+}
 export function missing(points: Point[]) {
-  const topics = [...decisions];
+  const topics = creativeOnly(points)
+    ? decisions.filter(
+        (t) =>
+          !["pages", "features", "hosting", "responsibilities"].includes(t),
+      )
+    : [...decisions];
   if (
     points.some(
       (p) => p.status === "confirmed" && /\bcontact forms?\b/i.test(p.quote),
     )
   )
-    topics.push("contact form details");
+    topics.push(
+      points.some(
+        (p) => p.status === "confirmed" && formRecipient.test(p.quote),
+      )
+        ? "contact form fields"
+        : "contact form details",
+    );
   return topics.filter(
     (d) =>
       !points.some(

@@ -2,7 +2,7 @@ import type { Point } from "./schema";
 import { redact } from "./redact";
 export type Gap = Pick<Point, "sourceId" | "start" | "end" | "quote" | "id">;
 const filler =
-  /^(hello|hi|hey|please|thanks|thank|we|our|you|i|a|an|the|need|needs|want|with|it|add|if|possible|maybe|later|for|us|on|by|and|or|to|in|of|can|is|are|would|like|but|also)$/i;
+  /^(hello|hi|hey|please|thanks|thank|we|our|you|i|a|an|the|need|needs|want|with|it|add|build|if|possible|maybe|later|for|us|on|by|and|or|to|in|of|can|is|are|would|like|but|also)$/i;
 export function coverage(
   text: string,
   sourceId: string,

@@ -1,6 +1,7 @@
 import type { Point } from "./schema";
-import { missing } from "./verify";
+import { missing, creativeOnly } from "./verify";
 const prompts: Record<string, string> = {
+  "contact form fields": "Which fields should the contact form include?",
   "contact form details":
     "Which fields should the contact form include, and who should receive submissions?",
   budget: "What budget and currency should I plan around?",
@@ -17,6 +18,7 @@ const prompts: Record<string, string> = {
   project: "What are we building and for whom?",
 };
 export function ask(points: Point[]) {
+  const creative = creativeOnly(points);
   const open = points
     .filter((p) => p.status === "unclear")
     .map((p) => ({
@@ -25,6 +27,14 @@ export function ask(points: Point[]) {
       quote: p.quote,
       conflict: p.reasons.includes("Conflicting messages"),
       flagged: p.reasons.includes("Marked not sure"),
+      reference: p.reasons.some((r) =>
+        [
+          "Reference example",
+          "Client is comparing options",
+          "Check what is being replaced",
+          "Check what this amount covers",
+        ].includes(r),
+      ),
     }));
   const gaps = points.length
     ? missing(points).map((topic) => ({
@@ -33,6 +43,7 @@ export function ask(points: Point[]) {
         quote: "",
         conflict: false,
         flagged: false,
+        reference: false,
       }))
     : [];
   const needsScope =
@@ -40,7 +51,7 @@ export function ask(points: Point[]) {
     gaps.some((g) => g.topic === "features");
   function rank(t: string) {
     if (t === "features") return -1;
-    if (t === "contact form details") return open.length ? -0.25 : 2.5;
+    if (t.startsWith("contact form ")) return open.length ? -0.25 : 2.5;
     if (needsScope && (t === "pages" || t === "content")) return -0.5;
     return [
       "features",
@@ -65,23 +76,38 @@ export function ask(points: Point[]) {
         Number(!a.quote) - Number(!b.quote) ||
         rank(a.topic) - rank(b.topic),
     )
-    .map(({ topic, id, quote, conflict, flagged }, i) => {
-      const options = conflict
-        ? []
-        : topic === "design"
-          ? ["Warm and traditional", "Clean and minimal"]
-          : topic === "features" && quote
-            ? ["Include now", "Later", "Not needed"]
-            : [];
-      const prompt = flagged
-        ? "Can you clarify “" + quote + "”?"
-        : conflict
-          ? "Which " + topic + " should I use? Please clarify “" + quote + "”."
-          : topic === "features" && quote
-            ? "When should we include “" + quote + "”?"
-            : topic === "date" && quote
-              ? "You mentioned “" + quote + "”. " + prompts.date
-              : (prompts[topic] ?? "Could you clarify “" + quote + "”?");
+    .map(({ topic, id, quote, conflict, flagged, reference }, i) => {
+      const options =
+        conflict || reference || creative
+          ? []
+          : topic === "design"
+            ? ["Warm and traditional", "Clean and minimal"]
+            : topic === "features" && quote
+              ? ["Include now", "Later", "Not needed"]
+              : [];
+      const prompt = reference
+        ? topic === "budget"
+          ? "What does “" +
+            quote +
+            "” cover, and what is the budget for this project?"
+          : "Is “" + quote + "” part of the requested work or just a reference?"
+        : creative && topic === "date"
+          ? "When do you need the final files?"
+          : creative && topic === "design"
+            ? "Which formats, dimensions and style references should I use?"
+            : flagged
+              ? "Can you clarify “" + quote + "”?"
+              : conflict
+                ? "Which " +
+                  topic +
+                  " should I use? Please clarify “" +
+                  quote +
+                  "”."
+                : topic === "features" && quote
+                  ? "When should we include “" + quote + "”?"
+                  : topic === "date" && quote
+                    ? "You mentioned “" + quote + "”. " + prompts.date
+                    : (prompts[topic] ?? "Could you clarify “" + quote + "”?");
       return {
         id,
         topic,

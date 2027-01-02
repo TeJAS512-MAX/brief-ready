@@ -57,7 +57,7 @@ Try “Build a modern website quickly” in New request. The first version misse
 
 | Build and Finish evidence | How to verify |
 | --- | --- |
-| Core workflow and completeness | [Event cases](tests/rubric.test.ts) and [thirteen browser journeys](tests/journey.spec.ts) cover paste, review, copy, reply and deletion. |
+| Core workflow and completeness | [Event cases](tests/rubric.test.ts) and [fourteen browser journeys](tests/journey.spec.ts) cover paste, review, copy, reply and deletion. |
 | Technical decisions | The browser masks contacts and keeps the source. Optional server calls use Zod and provider limits. Exact quote offsets and clause rules determine labels. Templates and manual decisions control exports. |
 | Three improvements | [Promise Check](lib/promise.ts) compares draft claims, [Coverage Check](lib/coverage.ts) surfaces unmatched text and [Reply by Number](lib/reply.ts) preserves earlier decisions. |
 | Reliability | The first event-specific run failed 14 of 17 checks. The final run passed all 17 including ambiguous counts, ownership, dates and mobile constraints. These are development cases. |

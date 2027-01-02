@@ -345,3 +345,33 @@ test("long replies remain editable instead of being silently truncated", async (
   ).toBeDisabled();
   await expect(page.getByText(/This reply exceeds/)).toBeVisible();
 });
+test("a reference site, phase two and a hosting expense stay out of agreed scope", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /New request/ }).click();
+  const text =
+    "Our competitor has a gallery. Build a landing page. Login is phase two. We can spend ₹10,000 on hosting only.";
+  await page.getByLabel("Client request", { exact: true }).fill(text);
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  await expect(page.locator(".quote")).toHaveText(text);
+  await expect(page.getByLabel("checklist", { exact: true })).toHaveValue(
+    "[ ] landing page",
+  );
+  await expect(page.getByLabel("brief", { exact: true })).toHaveValue(
+    /budget — To be confirmed · ₹10,000/,
+  );
+  await expect(
+    page.locator(".question").filter({ hasText: "gallery" }),
+  ).toContainText("reference");
+  await page.getByRole("button", { name: /New request/ }).click();
+  await page
+    .getByLabel("Client request", { exact: true })
+    .fill("Create wireframes for a mobile app. Development is out of scope.");
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  await expect(page.getByLabel("checklist", { exact: true })).toHaveValue(
+    "[ ] wireframes for a mobile app",
+  );
+  await expect(page.locator("#questions")).not.toContainText("hosting");
+  await expect(page.locator("#questions")).toContainText("final files");
+});
