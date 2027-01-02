@@ -82,6 +82,8 @@ export default function Home() {
   const current =
     sets.find((s) => s.code === pick) ?? sets.at(-1) ?? round(latest, 0);
   const questions = current.questions;
+  const outdated =
+    sets.length > 0 && JSON.stringify(questions) !== JSON.stringify(latest);
   const gaps = missing(points);
   const [ignored, setIgnored] = useState<string[]>([]);
   const [selected, selectGap] = useState<Gap | null>(null);
@@ -246,11 +248,11 @@ export default function Home() {
   function jump(id: string, target: string) {
     setFilter("all");
     setFocus(id);
-    requestAnimationFrame(() =>
-      document
-        .getElementById(target + id)
-        ?.scrollIntoView({ block: "nearest" }),
-    );
+    requestAnimationFrame(() => {
+      const element = document.getElementById(target + id);
+      element?.focus({ preventScroll: true });
+      element?.scrollIntoView({ block: "nearest" });
+    });
   }
   function highlights(s: Source) {
     let at = 0;
@@ -338,12 +340,18 @@ export default function Home() {
             saveSet(true);
         }}
       >
+        {warning && (
+          <p className="review-warning" role="alert">
+            {warning}
+          </p>
+        )}
         {input !== null ? (
           <section className="compose">
             <h2>What did your client say?</h2>
             <p>
               Remove names, passwords and private details before pasting.
-              Analysing replaces this review.
+              Analysing replaces this review. Requests and edits stay in this
+              browser unless you opt into AI suggestions.
             </p>
             <textarea
               aria-label="Client request"
@@ -427,8 +435,9 @@ export default function Home() {
                 : "Client request"}
             </h2>
             <p>
-              Turn a client message into a brief. Check what’s agreed and what
-              to ask before you quote.
+              {mode.startsWith("Partial")
+                ? "Local rules checked your message. Review the underlined text for anything they missed."
+                : "Turn a client message into a brief. Check what’s agreed and what to ask before you quote."}
             </p>
           </div>
           <button aria-pressed={quick} onClick={() => setQuick(!quick)}>
@@ -554,19 +563,17 @@ export default function Home() {
                         questions.map((q) => q.line).join("\n"),
                     );
                   }}
-                  disabled={!questions.length}
+                  disabled={!questions.length || outdated}
                 >
                   Copy questions
                 </button>
               </div>
-              {questions.map((q) => (
-                <p className="question" key={q.id}>
-                  {q.line}
-                </p>
-              ))}
-              {!questions.length && <p>No open questions.</p>}
-              {sets.length > 0 &&
-                JSON.stringify(questions) !== JSON.stringify(latest) && (
+              {outdated && (
+                <div className="review-warning">
+                  <p>
+                    This list is for earlier replies. Generate a fresh list
+                    before copying questions.
+                  </p>
                   <button
                     onClick={() => {
                       setSets([...sets, round(latest, sets.length)]);
@@ -575,7 +582,14 @@ export default function Home() {
                   >
                     Generate next questions
                   </button>
-                )}
+                </div>
+              )}
+              {questions.map((q) => (
+                <p className="question" key={q.id}>
+                  {q.line}
+                </p>
+              ))}
+              {!questions.length && <p>No open questions.</p>}
               <hr className="my-4 border-stone-200" />
               <h2>Client reply</h2>
               {sets.length > 1 && (
@@ -660,6 +674,8 @@ export default function Home() {
                   <article
                     key={p.id}
                     id={"card" + p.id}
+                    tabIndex={-1}
+                    aria-label={p.quote + " · " + p.status}
                     className={focus === p.id ? "active" : ""}
                   >
                     <button
@@ -825,10 +841,9 @@ export default function Home() {
           demo={sources[0].text === bakery}
         />
         <footer>
-          <p>
-            {warning ||
-              "Requests, replies and edits are saved in this browser."}
-          </p>
+          {!warning && (
+            <p>Requests, replies and edits are saved in this browser.</p>
+          )}
           <button disabled={busy} onClick={clearData}>
             Delete my data
           </button>
@@ -836,7 +851,9 @@ export default function Home() {
           Review each line before sharing. BriefReady never sends messages for
           you.
         </footer>
-        <div role="status">{notice}</div>
+        <div className="toast" role="status">
+          {notice}
+        </div>
       </main>
     </>
   );

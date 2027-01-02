@@ -52,7 +52,7 @@ export function reply(
   const chunks = text
     .slice(offset)
     .split(
-      /[,;](?!\d{3}\b|\s*(?:if|maybe|unless|possibly|perhaps|probably|later|depending|not sure|ideally)\b)|\n/i,
+      /[,;](?!\d{3}\b|\s+20\d{2}\b|\s*(?:if|maybe|unless|possibly|perhaps|probably|later|depending|not sure|ideally)\b)|\n/i,
     )
     .flatMap((piece) => {
       const m = piece.match(
@@ -178,6 +178,11 @@ export function reply(
       { sourceId, start, end: start + raw.length },
     ];
     p.history = [...p.history, list.code + " · " + q.line + " → " + raw];
+    // A repeated answer supplies another source, but changes no review decision.
+    if (p.value && normalized(p.value) === normalized(value)) {
+      used++;
+      continue;
+    }
     p.checked = false;
     p.value = value;
     p.reasons = conflict ? ["Conflicting messages"] : [];

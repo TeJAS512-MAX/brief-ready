@@ -295,7 +295,18 @@ footer {
   padding: 28px 0;
   font-size: 13px;
 }
-[role="status"]:not(:empty) {
+.review-warning {
+  background: #fff2d9;
+  border-left: 4px solid #97510b;
+  padding: 12px 16px;
+  border-radius: 8px;
+  color: #61340a;
+  margin: 14px 0;
+}
+.toast:not(:empty) {
+  max-width: calc(100% - 24px);
+  width: max-content;
+  pointer-events: none;
   position: fixed;
   bottom: 20px;
   left: 50%;

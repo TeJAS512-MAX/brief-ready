@@ -125,7 +125,10 @@ test("event example through editing and copying all three outputs on a phone", a
     "quickly",
   ]);
   const clipboard = async () =>
-    (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
+    (await page.evaluate(() => navigator.clipboard.readText())).replace(
+      /\r\n/g,
+      "\n",
+    );
   await page.getByRole("button", { name: "Copy questions" }).click();
   await expect.poll(clipboard).toContain("quickly");
   await expect.poll(clipboard).toContain("supply the text");
@@ -142,4 +145,105 @@ test("event example through editing and copying all three outputs on a phone", a
       .poll(clipboard)
       .toBe("Draft, not checked · Your edits\n" + updated);
   }
+});
+test("old answers cannot be copied as a fresh question set", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const copy = page.getByRole("button", { name: "Copy questions" });
+  await copy.click();
+  const title = page.locator("#questions h2").first();
+  const old = await title.textContent();
+  await page
+    .getByLabel("Client reply", { exact: true })
+    .fill("1B, 2A, 3 = 25 Oct");
+  await page.getByRole("button", { name: "Apply reply" }).click();
+  await expect(copy).toBeDisabled();
+  await page.getByRole("button", { name: "Generate next questions" }).click();
+  await expect(copy).toBeEnabled();
+  await expect(title).not.toHaveText(old!);
+  await expect(page.locator(".question")).not.toContainText([
+    "online ordering",
+  ]);
+  await page.reload();
+  await expect(title).not.toHaveText(old!);
+});
+test("keyboard navigation follows evidence and returns to the quote", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const quote = page.locator(".quote button").filter({ hasText: "menu page" });
+  await quote.focus();
+  await quote.press("Enter");
+  const card = page.locator("article").filter({ hasText: "menu page" });
+  await expect(card).toBeFocused();
+  await card.locator(".evidence").press("Enter");
+  await expect(quote).toBeFocused();
+});
+test("storage failure is visible where the user works", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw Error("Unavailable");
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("alert").filter({ hasText: /Local storage unavailable/ }),
+  ).toBeInViewport();
+  await page.getByLabel("Checked menu page").check();
+  await expect(page.getByLabel("Checked menu page")).toBeChecked();
+});
+test("ordinary reviews stay local and opted-in requests survive network failure", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    requests.push(route.request().postData() ?? "");
+    await route.abort();
+  });
+  await page.goto("/");
+  const click = async (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const input = page.getByLabel("Client request", { exact: true });
+  await page.getByRole("button", { name: /New request/ }).click();
+  await input.fill("Build a menu page.");
+  await click("Analyse request");
+  await expect(page.getByLabel("Checked menu page")).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await page.getByRole("button", { name: /New request/ }).click();
+  await input.fill(
+    "Add login. Email sample@example.org or call +91 98765 43210",
+  );
+  await page.getByLabel(/Include AI suggestions/).check();
+  await click("Analyse request");
+  await expect(page.getByLabel("Checked login")).toBeVisible();
+  await expect(page.locator(".kicker")).toContainText("Partial");
+  await page
+    .getByLabel("Draft reply", { exact: true })
+    .fill("Login. UPI client@upi");
+  await page.getByLabel(/Match filtered draft/).check();
+  await click("Check promises");
+  await expect(page.locator(".pair b")).toHaveText(["Backed"]);
+  expect(requests).toHaveLength(2);
+  expect(requests.join("")).not.toMatch(/sample@|98765|client@/);
+  expect(requests[0]).toContain("[EMAIL_1]");
+  expect(requests[0]).toContain("[PHONE_1]");
+  expect(requests[1]).toContain("[UPI_1]");
+});
+test("pasted markup stays inert and overlong input cannot replace the review", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /New request/ }).click();
+  const input = page.getByLabel("Client request", { exact: true }),
+    go = page.getByRole("button", { name: "Analyse request" });
+  await input.fill("x".repeat(4001));
+  await expect(go).toBeDisabled();
+  const sample = "Add login. <em>Custom client note</em>";
+  await input.fill(sample);
+  await go.click();
+  await expect(page.locator(".quote")).toHaveText(sample);
+  await expect(page.locator(".quote em")).toHaveCount(0);
 });

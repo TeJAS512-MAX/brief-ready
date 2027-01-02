@@ -99,3 +99,50 @@ test("scope exclusions are not open commitments", () => {
   expect(body).not.toMatch(/To be confirmed.*Outside scope/);
   expect(body).toContain("Outside scope");
 });
+test("a requested form still needs a field list and recipient", () => {
+  const points = extract(bakery);
+  expect(brief(points).body).toContain(
+    "contact form details — To be confirmed",
+  );
+  expect(
+    ask(points).some(
+      (q) => q.line.includes("fields") && q.line.includes("receive"),
+    ),
+  ).toBe(true);
+  expect(brief(extract("No contact form")).body).not.toContain(
+    "contact form details",
+  );
+});
+test("a quote reopened by the user stays unresolved if an old answer repeats", () => {
+  const points = extract(bakery),
+    set = round(ask(points), 0);
+  const answered = reply(points, set, "1A", "reply-1").points;
+  const reopened = answered.map((p) =>
+    p.value
+      ? { ...p, status: "unclear" as const, reasons: ["Marked not sure"] }
+      : p,
+  );
+  expect(
+    reply(reopened, set, "1A", "reply-2").points.find((p) => p.value)?.status,
+  ).toBe("unclear");
+});
+test("a repeated answer preserves a checked decision", () => {
+  const points = extract(bakery),
+    set = round(ask(points), 0);
+  const answered = reply(points, set, "1A", "reply-1").points.map((p) => ({
+    ...p,
+    checked: true,
+  }));
+  expect(
+    reply(answered, set, "1A", "reply-2").points.find((p) => p.value)?.checked,
+  ).toBe(true);
+});
+test("a numbered date with a comma keeps its year", () => {
+  const points = extract(bakery),
+    set = round(ask(points), 0);
+  expect(
+    reply(points, set, "3 = October 25, 2028", "reply-1").points.find(
+      (p) => p.topic === "date",
+    )?.value,
+  ).toBe("October 25, 2028");
+});

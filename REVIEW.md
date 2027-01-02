@@ -57,9 +57,25 @@ Try “Build a modern website quickly” in New request. The first version misse
 
 | Build and Finish evidence | How to verify |
 | --- | --- |
-| Core workflow and completeness | [Event cases](tests/rubric.test.ts) and [three browser journeys](tests/journey.spec.ts) cover paste, review, copy, reply and deletion. |
+| Core workflow and completeness | [Event cases](tests/rubric.test.ts) and [eight browser journeys](tests/journey.spec.ts) cover paste, review, copy, reply and deletion. |
 | Technical decisions | The browser masks contacts and keeps the source. Optional server calls use Zod and provider limits. Exact quote offsets and clause rules determine labels. Templates and manual decisions control exports. |
 | Three improvements | [Promise Check](lib/promise.ts) compares draft claims, [Coverage Check](lib/coverage.ts) surfaces unmatched text and [Reply by Number](lib/reply.ts) preserves earlier decisions. |
 | Reliability | The first event-specific run failed 14 of 17 checks. The final run passed all 17 including ambiguous counts, ownership, dates and mobile constraints. These are development cases. |
 | Usability and feedback | Browser tests cover narrow screens and real clipboard contents. The planned interviews and timed trials remain open. |
 | Roadmap | First observe five freelancers and two clients completing a brief. Record missed decisions, incorrect confirmations and time to copy questions. Then compare against the same-model baseline on unseen requests and review flagged cases. Test keyboard and screen-reader navigation before expanding language support. |
+
+## Final reliability review
+
+The [additional regression cases](tests/pressure.test.ts) reproduce problems found during the live walkthrough. The first 27 cases exposed 25 failures. Four more checks covered form details, duplicate replies and dates. All 31 pass in the release build.
+
+| Try this | What the reviewer should see |
+| --- | --- |
+| Build 3 pages. Make it 5 pages. | Both counts need clarification. Neither count enters the checklist. |
+| Add a contact form. No forms. | Both phrases stay visible. The contradictory task leaves the checklist. |
+| Budget ₹1.5 lakh. | The complete amount remains quoted and open for confirmation. |
+| Add login. Login. | Both source links stay available, with a single checklist task. |
+| Copy the bakery questions, then apply 1B, 2A, 3 = October 25, 2028 | The year survives. Old questions remain available for interpreting earlier replies. Generate the current list before copying again. |
+
+The browser suite includes keyboard-only evidence navigation, denied browser storage, blocked network requests, opt-in contact masking, markup, the input limit and clipboard verification. These checks use Chrome and emulated phone widths. They do not replace a screen reader audit or interviews. English rules can still miss paraphrases, misread conjunctions and flag compatible counts as conflicts. The reviewer must read the original words.
+
+For a user trial, give each participant an unfamiliar project message, ask them to produce questions without guidance and observe their first incorrect assumption. Record time to copy, missed requirements, unwarranted confirmations and the exact step where they got stuck. Use synthetic messages without personal details. No participant results are reported here.

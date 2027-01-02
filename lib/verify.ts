@@ -203,7 +203,14 @@ export function extract(
   return reconcile([...known, ...proposed]).sort((a, b) => a.start - b.start);
 }
 export function missing(points: Point[]) {
-  return decisions.filter(
+  const topics = [...decisions];
+  if (
+    points.some(
+      (p) => p.status === "confirmed" && /\bcontact forms?\b/i.test(p.quote),
+    )
+  )
+    topics.push("contact form details");
+  return topics.filter(
     (d) =>
       !points.some(
         (p) =>

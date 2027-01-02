@@ -1,6 +1,8 @@
 import type { Point } from "./schema";
 import { missing } from "./verify";
 const prompts: Record<string, string> = {
+  "contact form details":
+    "Which fields should the contact form include, and who should receive submissions?",
   budget: "What budget and currency should I plan around?",
   date: "What’s the latest launch date you can accept?",
   design: "Which look feels closer to what you have in mind?",
@@ -38,6 +40,7 @@ export function ask(points: Point[]) {
     gaps.some((g) => g.topic === "features");
   function rank(t: string) {
     if (t === "features") return -1;
+    if (t === "contact form details") return open.length ? -0.25 : 2.5;
     if (needsScope && (t === "pages" || t === "content")) return -0.5;
     return [
       "features",
