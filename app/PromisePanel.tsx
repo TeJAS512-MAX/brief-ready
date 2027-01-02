@@ -31,7 +31,7 @@ export default function PromisePanel({
   const [ai, setAi] = useState(false),
     [busy, setBusy] = useState(false);
   const [pairs, setPairs] = useState<Pair[] | null>(null);
-  const [provider, setProvider] = useState("");
+  const [mode, setMode] = useState("");
   const [fixes, setFixes] = useState<Record<string, string>>({});
   const masked = redact(draft);
   const rows = pairs ? compare(points, draft, pairs, fixes) : [];
@@ -75,7 +75,13 @@ export default function PromisePanel({
           used = body.provider;
         }
       } catch {}
-    setProvider(used);
+    setMode(
+      !ai
+        ? "Local rules · AI off"
+        : used
+          ? used + " + rules"
+          : "Partial · Local rules",
+    );
     setPairs(next);
     setBusy(false);
   }
@@ -130,10 +136,7 @@ export default function PromisePanel({
       </div>
       {pairs && (
         <>
-          <p>
-            {provider ? provider + " + rules" : "Partial · Local rules"} ·
-            Review each match. Use the list to correct a pairing.
-          </p>
+          <p>{mode} · Review each match. Use the list to correct a pairing.</p>
           {!rows.some(
             (r) => r.draftQuote && r.label !== "Check this yourself",
           ) && (

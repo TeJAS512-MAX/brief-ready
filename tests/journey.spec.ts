@@ -19,12 +19,13 @@ test("from a client message through review, questions, promises and deletion", a
   await page.getByRole("button", { name: /New request/ }).click();
   await click("Use bakery example");
   await click("Analyse request");
-  await expect(page.getByText(/Partial · Local/)).toBeVisible();
+  await expect(page.locator(".kicker")).toHaveText("Local rules · AI off");
   await click("Quick view");
   await expect(page.getByText("Ask these first")).toBeVisible();
   await click("Quick view");
   await page.getByLabel("Checked menu page").check();
   await click("Check promises");
+  await expect(page.locator("#promise")).toContainText("Local rules · AI off");
   await expect(page.locator(".pair b")).toHaveText([
     "Backed",
     "Hardened",
@@ -226,6 +227,7 @@ test("ordinary reviews stay local and opted-in requests survive network failure"
   await page.getByLabel(/Match filtered draft/).check();
   await click("Check promises");
   await expect(page.locator(".pair b")).toHaveText(["Backed"]);
+  await expect(page.locator("#promise")).toContainText("Partial · Local rules");
   expect(requests).toHaveLength(2);
   expect(requests.join("")).not.toMatch(/sample@|98765|client@/);
   expect(requests[0]).toContain("[EMAIL_1]");

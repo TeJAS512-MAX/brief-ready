@@ -4,7 +4,7 @@
 
 BriefReady helps freelancers catch unintended promises before they quote a project. When a client says “Maybe online ordering later” and a draft promises online ordering, Promise Check shows both phrases and flags the change. Every proposed requirement links back to the message. The freelancer decides what to keep and sends their own reply.
 
-The [judge walkthrough and test results](REVIEW.md) explain where the rules can still fail. The public demo works in Partial mode without a model key. Start with the labelled sample or paste an English project request. Web and app work has the widest coverage. The rules also recognise selected creative tasks such as wireframes, pitch decks and brand guides.
+The [judge walkthrough and test results](REVIEW.md) explain where the rules can still fail. Reviews default to Local rules · AI off. If you opt into AI and no provider can return a usable result, Partial · Local rules indicates fallback. Start with the labelled sample or paste an English project request. Web and app work has the widest coverage. The rules also recognise selected creative tasks such as wireframes, pitch decks and brand guides.
 
 ## Run locally
 

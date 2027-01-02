@@ -266,9 +266,11 @@ export default function Home() {
     setSpeaker("");
     setQuick(false);
     setMode(
-      data.partial
-        ? "Partial · Local rules"
-        : data.provider + " + verified quotes",
+      !ai
+        ? "Local rules · AI off"
+        : data.partial
+          ? "Partial · Local rules"
+          : data.provider + " + verified quotes",
     );
     setInput(null);
     setFocus("");
