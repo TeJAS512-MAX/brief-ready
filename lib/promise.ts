@@ -76,7 +76,12 @@ export function compare(
       : match;
     const clause = context(draft, start).clause;
     const numbers = (s: string) => normalized(s).match(/\d+/g)?.join("|") ?? "";
-    const differentAmount = p && numbers(p.value ?? p.quote) !== numbers(quote);
+    const original = p?.value ?? p?.quote ?? "";
+    const differentAmount =
+      p &&
+      (numbers(original) !== numbers(quote) ||
+        ((p.topic === "budget" || numbers(original) !== "") &&
+          normalized(original) !== normalized(quote)));
     const label = negative.test(clause)
       ? "Excluded by you"
       : broad.test(quote)
@@ -88,7 +93,14 @@ export function compare(
             : hedge.test(clause)
               ? "Still open"
               : "Hardened";
-    if (p && !differentAmount) seen.add(p.id);
+    if (p && !differentAmount) {
+      for (const other of eligible)
+        if (
+          other.topic === p.topic &&
+          normalized(other.value ?? other.quote) === normalized(original)
+        )
+          seen.add(other.id);
+    }
     rows.push({
       draftQuote: quote,
       client:

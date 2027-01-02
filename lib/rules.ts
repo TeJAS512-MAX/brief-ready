@@ -13,12 +13,30 @@ export const takeback =
   /\b(actually|instead|forget|drop|leave it|scrap|cancel)\b/i;
 export const broad =
   /\b(everything|full|complete|unlimited|all of it|whatever you need)\b/i;
-export const split = /[.!?;\n]|\bbut\b/i;
+export const split = /(?<!\d)\.|\.(?!\d)|[!?;\n]|\bbut\b/i;
+export const moneyQualifier =
+  /\d\.\d|\b(?:lakhs?|crores?|million|thousand|per|monthly|yearly|hourly|annually)\b|\//i;
+export const countedPages =
+  /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)[ -]pages?\b/i;
+export function featureFamily(quote: string) {
+  const q = normalized(quote);
+  if (/\bforms?$/.test(q)) return "form";
+  if (/\bpayments?$/.test(q)) return "payment";
+  if (/\bgaller(?:ies|y)$/.test(q)) return "gallery";
+  if (/^(?:log in|login)$/.test(q)) return "login";
+  if (/^(?:online ordering|order online|ordering)$/.test(q)) return "ordering";
+  return q;
+}
+export function conditional(text: string) {
+  return hedge.test(
+    text.replace(/\b(?:\d{1,2}\s+May|May\s+\d{1,2})\b/gi, "date"),
+  );
+}
 export const background =
   /\b(old|existing|current|previous|currently|already|used to|previously|had|paid|spent|last (?:site|app|website|project)|or|either|considering|example|for instance|thinking of|consider|possibly|unsure|tbd)\b/i;
 // A new qualifier can start a separate requirement within one sentence.
 export const qualifier =
-  /,\s*not\s+(?!(?:sure|yet|decided)\b)|\s+(?:without\s+(?!(?:delay|fail)\b)|and\s+(?:maybe|perhaps|possibly|no|skip|exclude)\s+)/i;
+  /,\s*not\s+(?!(?:sure|yet|decided)\b)|\s+(?:with no\s+|without\s+(?!(?:delay|fail)\b)|and\s+(?:maybe|perhaps|possibly|no|skip|exclude)\s+)/i;
 export const correction = /,\s*(?=(?:just|only)\s+)/i;
 export const heading =
   /^(?:budget|price|cost|deadline|date|launch(?: date)?|timeline|scope|requirements?|features?|pages?|content|design|hosting|revisions?|responsibilities|sign[- ]off|project|notes?|deliverables?|description|goal|platform|style|payment|contact|email|phone|priority)$/i;
@@ -79,7 +97,7 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
   [
     "features",
     "feature",
-    /\b(?:contact form|forms?|online ordering|ordering|order online|blog|login|log in|gallery|online payments?|payments?|checkout|shopping cart|cart|bookings?|search|newsletter|chatbot|admin panel|dashboard|notifications|registration|analytics|whatsapp|map|seo|catalogue|reviews|calendar|inventory|sign up|menu)\b/i,
+    /\b(?:contact forms?|forms?|online ordering|ordering|order online|blog|login|log in|galler(?:y|ies)|online payments?|payments?|checkout|shopping cart|cart|bookings?|search|newsletter|chatbot|admin panel|dashboard|notifications|registration|analytics|whatsapp|map|seo|catalogue|reviews|calendar|inventory|sign up|menu)\b/i,
   ],
   [
     "date",
@@ -91,7 +109,7 @@ export const patterns: [string, Suggestion["category"], RegExp][] = [
   [
     "budget",
     "constraint",
-    /(?:[₹$€£]|\b(?:INR|USD|Rs))\s*\d[\d,]*\d[kK]?|[₹$€£]\d|\b\d[\d,]*\s?(?:k|rupees|dollars|inr|usd)\b/i,
+    /(?:(?:[₹$€£]|\b(?:INR|USD|Rs))\s*\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:k|lakhs?|crores?|thousand|million)\b)?|\b\d+(?:,\d+)*(?:\.\d+)?\s*(?:k|rupees|dollars|inr|usd|lakhs?|crores?)\b)(?:\s*(?:\/|per\s+)(?:hr|hour|day|week|month|year)\b|\s+(?:monthly|yearly|annually|hourly)\b)?/i,
   ],
   [
     "content",

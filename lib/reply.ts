@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { point, type Point } from "./schema";
 import { extract, reconcile } from "./verify";
-import { hedge, negative, vague, normalized, takeback } from "./rules";
+import { conditional, negative, vague, normalized, takeback } from "./rules";
 const list = z.object({
   code: z.string(),
   questions: z.array(
@@ -66,20 +66,20 @@ export function reply(
     const start = text.indexOf(raw, offset);
     offset = start + raw.length;
     const m = raw.match(/^(\d+)(?:\s*[=:.)]\s*|\s+|(?=[A-C]$))(.+)$/i);
+    const prefix =
+      text
+        .slice(0, start)
+        .split(/[.!?;\n]/)
+        .at(-1) ?? "";
+    const qualified = conditional(prefix) || negative.test(prefix);
     if (!m) {
       if (/^\d|^(yes|no|ok)$/i.test(raw)) {
         skipped.push(raw);
         continue;
       }
-      const prefix =
-        text
-          .slice(0, start)
-          .split(/[.!?;\n]/)
-          .at(-1) ?? "";
-      const conditional = hedge.test(prefix) || negative.test(prefix);
       const extra = extract(raw, [], sourceId).map((p) => ({
         ...p,
-        ...(conditional && p.status === "confirmed"
+        ...(qualified && p.status === "confirmed"
           ? {
               status: "unclear" as const,
               reasons: ["Check preceding condition"],
@@ -110,7 +110,7 @@ export function reply(
     }
     const q = list.questions[Number(m[1]) - 1];
     const a = m[2].trim();
-    if (!q || !a) {
+    if (!q || !a || qualified) {
       skipped.push(raw);
       continue;
     }
@@ -122,7 +122,7 @@ export function reply(
       !choice &&
       (q.options.length ||
         /^(yes|no|ok|unsure|tbd|unknown|[a-z])$/i.test(a) ||
-        hedge.test(a) ||
+        conditional(a) ||
         negative.test(a) ||
         vague.test(a) ||
         (["budget", "date", "revisions"].includes(q.topic) &&

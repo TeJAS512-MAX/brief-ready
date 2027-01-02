@@ -1,4 +1,5 @@
 import type { Point } from "./schema";
+import { redact } from "./redact";
 export type Gap = Pick<Point, "sourceId" | "start" | "end" | "quote" | "id">;
 const filler =
   /^(hello|hi|hey|please|thanks|thank|we|our|you|i|a|an|the|need|needs|want|with|it|add|if|possible|maybe|later|for|us|on|by|and|or|to|in|of|can|is|are|would|like|but|also)$/i;
@@ -8,10 +9,12 @@ export function coverage(
   points: Point[],
   ignored: string[],
 ) {
-  const spans = points
-    .flatMap((p) => [p, ...(p.evidence ?? [])])
-    .filter((p) => p.sourceId === sourceId)
-    .sort((a, b) => a.start - b.start);
+  const spans = [
+    ...redact(text).ranges,
+    ...points
+      .flatMap((p) => [p, ...(p.evidence ?? [])])
+      .filter((p) => p.sourceId === sourceId),
+  ].sort((a, b) => a.start - b.start);
   let pos = 0;
   const gaps: Gap[] = [];
   for (const span of [...spans, { start: text.length, end: text.length }]) {

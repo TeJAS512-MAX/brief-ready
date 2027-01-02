@@ -4,7 +4,10 @@ import {
   patterns,
   invalidDate,
   split,
-  hedge,
+  conditional,
+  featureFamily,
+  countedPages,
+  moneyQualifier,
   vague,
   takeback,
   negative,
@@ -20,9 +23,11 @@ export function context(text: string, start: number) {
   const left = text.slice(0, start).split(split).at(-1) ?? "";
   const right = text.slice(start).split(split);
   const full = left + right[0];
-  const scopedLeft = negative.test(left)
-    ? left.split(correction).at(-1)!
-    : left;
+  const scopedLeft = /\bwith no\b.+\band (?:a|an)\s/i.test(left)
+    ? left.split(/\band (?=an? )/i).at(-1)!
+    : negative.test(left)
+      ? left.split(correction).at(-1)!
+      : left;
   const clause = scopedLeft + right[0].split(qualifier)[0];
   return {
     full,
@@ -86,11 +91,9 @@ export function verify(
         )
       )
         reasons.push("Check the page count");
-      const wording = clause.replace(
-        /\b(?:\d{1,2}\s+May|May\s+\d{1,2})\b/gi,
-        "date",
-      );
-      if (hedge.test(wording)) reasons.push("Conditional wording");
+      if (conditional(clause)) reasons.push("Conditional wording");
+      if (topic === "budget" && moneyQualifier.test(q))
+        reasons.push("Confirm the full amount and billing period");
       if (background.test(full))
         reasons.push("Check whether this is a request or an example");
       if (vague.test(q)) reasons.push("Vague wording");
@@ -150,7 +153,13 @@ export function reconcile(points: Point[]) {
         normalized(p.value ?? p.quote) !== normalized(q.value ?? q.quote);
       if (
         (["date", "budget", "revisions"].includes(p.topic) && different) ||
-        (!different &&
+        (p.topic === "pages" &&
+          countedPages.test(p.quote) &&
+          countedPages.test(q.quote) &&
+          different) ||
+        ((!different ||
+          (p.topic === "features" &&
+            featureFamily(p.quote) === featureFamily(q.quote))) &&
           ((p.status === "excluded") !== (q.status === "excluded") ||
             p.reasons.includes("Possible change of mind") ||
             q.reasons.includes("Possible change of mind")))
